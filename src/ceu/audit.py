@@ -162,6 +162,33 @@ def auc_delong(y: np.ndarray, s: np.ndarray) -> dict:
     }
 
 
+def auc_weighted(y: np.ndarray, s: np.ndarray, w: np.ndarray) -> dict:
+    """Weighted AUC with a weighted DeLong SE (weights treated as fixed; ties count half).
+
+    AUC_w = sum_{i pos, j neg} w_i w_j [1(s_j < s_i) + 0.5 * 1(s_j = s_i)] / (W_pos W_neg).
+    """
+    y = np.asarray(y).astype(bool)
+    w = np.asarray(w, dtype=np.float64)
+    _, inv = np.unique(np.asarray(s, dtype=np.float64), return_inverse=True)
+    m = int(inv.max()) + 1
+    wp = np.bincount(inv[y], weights=w[y], minlength=m)
+    wn = np.bincount(inv[~y], weights=w[~y], minlength=m)
+    big_p, big_n = wp.sum(), wn.sum()
+    below_n = np.cumsum(wn) - wn  # negative weight strictly below each score
+    above_p = big_p - np.cumsum(wp)  # positive weight strictly above each score
+    v10 = (below_n + 0.5 * wn) / big_n  # per score value, for positives
+    v01 = (above_p + 0.5 * wp) / big_p  # per score value, for negatives
+    auc = float((wp * v10).sum() / big_p)
+    var = (w[y] ** 2 * (v10[inv[y]] - auc) ** 2).sum() / big_p**2
+    var += (w[~y] ** 2 * (v01[inv[~y]] - auc) ** 2).sum() / big_n**2
+    se = float(np.sqrt(var))
+    return {
+        "auc": auc,
+        "se_delong_weighted": se,
+        "ci95": [auc - 1.959964 * se, auc + 1.959964 * se],
+    }
+
+
 def log_loss(y: np.ndarray, p: np.ndarray, eps: float = 1e-15) -> float:
     p = np.clip(np.asarray(p, dtype=np.float64), eps, 1 - eps)
     y = np.asarray(y, dtype=np.float64)

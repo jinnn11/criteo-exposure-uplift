@@ -220,3 +220,17 @@ def test_log10_chi2_sf_matches_scipy_and_stays_finite(df):
     # Where scipy underflows, the expansion continues the scipy values smoothly.
     big = A.log10_chi2_sf(50_000.0, df)
     assert np.isfinite(big) and big < A.log10_chi2_sf(1000.0, df)
+
+
+def test_weighted_auc_matches_sklearn_and_reduces_to_delong():
+    rng = np.random.default_rng(11)
+    n = 20_000
+    y = rng.random(n) < 0.3
+    s = np.round(rng.standard_normal(n) + 0.4 * y, 1)
+    w = rng.uniform(0.5, 2.0, n)
+    r = A.auc_weighted(y, s, w)
+    assert r["auc"] == pytest.approx(roc_auc_score(y, s, sample_weight=w), abs=1e-10)
+    r1 = A.auc_weighted(y, s, np.ones(n))
+    d = A.auc_delong(y, s)
+    assert r1["auc"] == pytest.approx(d["auc"], abs=1e-12)
+    assert r1["se_delong_weighted"] == pytest.approx(d["se_delong"], rel=1e-3)
