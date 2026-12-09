@@ -67,8 +67,8 @@ bootstrap:
   chunk_reps: 25
 
 audit:
-  # Section 3.6 pre-check thresholds, used verbatim so the re-measured shares are
-  # comparable with the public count queries.
+  # Public count pre-check thresholds (PREREGISTRATION.md, section 0), used verbatim so
+  # the re-measured shares are comparable with the public count queries.
   precheck_thresholds:
     f0: 21.92341
     f4: 10.28054

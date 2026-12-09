@@ -18,10 +18,12 @@ All results are relative comparisons on Criteo's released (subsampled) data, not
 make setup   # uv sync (Python 3.12)
 make data    # download from Criteo's Hugging Face copy, SHA-256 check, Parquet conversion, contract test
 make audit   # Result 0 audit on the released file
+make report  # generated sections of DATA.md from results/*.json
 make test    # unit tests on synthetic data
 ```
 
 ## Data and license
 
 - Data: Criteo Uplift Prediction Dataset v2.1 (Diemert et al., AdKDD 2018; Diemert et al. 2021, arXiv:2111.10106), downloaded from <https://huggingface.co/datasets/criteo/criteo-uplift>. The raw file is never committed.
+- Data card (source, schema, data contract, sampling caveats): [`DATA.md`](DATA.md).
 - Code: MIT ([`LICENSE`](LICENSE)). Derived results: CC BY-NC-SA 4.0 ([`LICENSE-DATA.md`](LICENSE-DATA.md)).

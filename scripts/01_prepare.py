@@ -6,7 +6,7 @@ Outputs
   treatment/conversion/visit/exposure (int8), fv_key (uint64 hash of the float64 features).
 - data/interim/features_f64.parquet: row_id and the exact float64 features (audit only).
 - results/contract.json: the 16 (T, D, Y, C) cell counts, the contract counts and
-  derived values, and file facts (ordering, distinct vectors, fv_key collision check).
+  derived values (DATA.md), and file facts (ordering, distinct vectors, fv_key collision check).
 - results/manifest.json: provenance (source URL, sizes, SHA-256 of raw and Parquet files).
 
 The CSV is streamed straight from the .gz, so no uncompressed copy is ever written.
@@ -187,7 +187,7 @@ def main() -> int:
         "fv_key_adjacent_equal_key_pairs": coll["adjacent_equal_key_pairs"],
     }
     contract = {
-        "description": "Released-file data contract. Released-file values only.",
+        "description": "Released-file data contract (see DATA.md). Released-file values only.",
         "cells_TDYC": cells,
         "counts": counts,
         "derived_released_file": derived,

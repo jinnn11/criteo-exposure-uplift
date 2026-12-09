@@ -1,4 +1,4 @@
-"""Data contract of the released file: cell counts and derived values.
+"""Data contract of the released file (DATA.md): cell counts and derived values.
 
 Every quantity here is a released-file value. Absolute rates depend on Criteo's
 unknown non-visitor sampling rate; never present them as real-world effects.
@@ -73,7 +73,7 @@ def _sum(cells: dict[str, int], **fixed: int) -> int:
 
 
 def contract_counts(cells: dict[str, int]) -> dict[str, int]:
-    """The contract counts, computed from the 16 cell counts."""
+    """The contract counts (DATA.md), computed from the 16 cell counts."""
     return {
         "rows": _sum(cells),
         "treated": _sum(cells, T=1),
@@ -93,7 +93,7 @@ def contract_counts(cells: dict[str, int]) -> dict[str, int]:
 
 
 def derived_values(k: dict[str, int]) -> dict[str, float]:
-    """Released-file derived values, unrounded."""
+    """Released-file derived values (DATA.md), unrounded."""
     n1, n0 = k["treated"], k["control"]
     yt, yc = k["visits_treated"] / n1, k["visits_control"] / n0
     ct, cc = k["conversions_treated"] / n1, k["conversions_control"] / n0

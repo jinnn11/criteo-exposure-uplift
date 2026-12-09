@@ -1,0 +1,99 @@
+# Data card: Criteo Uplift Prediction Dataset v2.1
+
+Every count and rate on this page sits in a generated section, written by `scripts/make_report.py` from `results/*.json`. The prose around them is hand-written and carries no measured values.
+
+## Source and license
+
+- **Dataset:** Criteo Uplift Prediction Dataset v2.1, from Criteo AI Lab. Papers: Diemert, Betlei, Renaudin & Amini (AdKDD 2018) and Diemert, Betlei, Renaudin, Amini, Gregoir & Rahier (2021, [arXiv:2111.10106](https://arxiv.org/abs/2111.10106)).
+- **Download:** Criteo's own Hugging Face copy, <https://huggingface.co/datasets/criteo/criteo-uplift>, file `criteo-research-uplift-v2.1.csv.gz`. `scripts/download_data.sh` checks its size and SHA-256 (both in `configs/default.yaml`) and stops on a mismatch; `results/manifest.json` records the hashes of the download and of the local Parquet files. The download link on Criteo's landing page (<https://ailab.criteo.com/criteo-uplift-prediction-dataset/>) no longer works (checked 9 December 2026).
+- **License:** CC BY-NC-SA 4.0 (see [`LICENSE-DATA.md`](LICENSE-DATA.md)). The raw file is never committed; `data/` is git-ignored.
+
+## Schema
+
+The file has 16 columns; the code always selects them by name.
+
+- `f0`–`f11`: dense floats. The 2021 paper describes 4 continuous and 8 categorical features with many levels, hashed and randomly projected, so they have no interpretable meaning.
+- `treatment`: assignment, 1 = eligible for ads, 0 = held out.
+- `exposure`: 1 if the user was actually shown an ad for the advertiser during the label collection period (the two weeks after assignment). Control users are never exposed.
+- `visit`, `conversion`: binary outcomes over the same period. Every conversion is also a visit.
+
+Features were logged at assignment; `exposure`, `visit` and `conversion` are post-assignment and never enter a feature matrix.
+
+**Local copies.** `scripts/01_prepare.py` streams the compressed CSV into `data/interim/criteo.parquet` (features as float32, flags as int8, the original row index, and `fv_key`, a 64-bit hash of the twelve exact float64 feature values) and `data/interim/features_f64.parquet` (the exact float64 features, used by the audit). Duplicate detection, the grouped split and the cluster bootstrap use `fv_key`, never float32 values, because the float32 cast merges distinct feature vectors.
+
+## File order and duplicates
+
+The file is ordered, not shuffled: it is stored in blocks that each hold one arm. Never prototype on its first rows; use seeded random samples. Before the download, only the file's first rows had been inspected; the facts below are measured on the whole file.
+
+<!-- BEGIN GENERATED: file_facts -->
+- Rows: 13,979,592; null or NaN values: 0.
+- Arm-pure blocks in file order: 13 (12 switches of `treatment`); the first 5,571,799 rows are all treated.
+- First 6,772 rows: all treated; 6,766 distinct float64 feature vectors, 6,749 after a float32 cast.
+- Distinct float64 feature vectors: 12,353,333; rows whose vector occurs more than once: 2,811,714 (20.1%).
+
+Source: `results/contract.json` → `file_facts`, `results/audit.json` → `row_order`, `duplicates`.
+<!-- END GENERATED: file_facts -->
+
+## Data contract
+
+`tests/test_contract.py` (marked `slow`; run by `make data`) asserts the SHA-256 of the download, every count below, the derived values to the precision shown, the Parquet schema, and that the stored key and float32 features match the exact values.
+
+<!-- BEGIN GENERATED: contract -->
+| Count | Value |
+|---|---|
+| Rows | 13,979,592 |
+| Treated / control | 11,882,655 / 2,096,937 |
+| Treated share | 0.8500001 |
+| Exposed users (all treated) / exposed controls | 428,212 / 0 |
+| Visitors: all (treated / control) | 656,929 (576,824 / 80,105) |
+| Converters: all (treated / control) | 40,774 (36,711 / 4,063) |
+| Exposed visitors | 177,510 |
+| Exposed converters | 23,031 |
+| Converters without a visit | 0 |
+
+| Derived value (released file) | Value |
+|---|---|
+| Visit rate, treated / control | 4.854% / 3.820% |
+| Visit ITT (relative lift) | 1.034 pp (27.1%) |
+| Exposure rate among treated | 3.604% |
+| Wald effect on the exposed, visits | 28.70 pp |
+| Visit rate, exposed / unexposed treated | 41.45% / 3.49% |
+| Naive exposed-vs-unexposed gap (naive / Wald) | 37.97 pp (1.32) |
+| Implied untreated visit rate of compliers | 12.75% |
+| Conversion ITT / Wald effect on the exposed | 0.115 pp / 3.20 pp |
+
+Source: `results/contract.json`. Contract violations found by the data step: 0.
+<!-- END GENERATED: contract -->
+
+## Absolute rates depend on a sampling rate Criteo withheld
+
+Criteo negatively sampled the labels before release, at rates it did not publish. If non-visitors were kept at a rate q in both arms, re-weighting them by 1/q gives the values below. This is arithmetic on the released counts, not a result: the absolute ITT and Wald effect move a lot with q, while the relative lift and the naive-to-Wald ratio barely move. No absolute rate in this repository is presented as Criteo's real-world effect.
+
+<!-- BEGIN GENERATED: sampling_rate_box -->
+| q (share of non-visitors kept) | Treated exposure rate | Visit ITT | Relative lift | Wald | Naive / Wald |
+|---|---|---|---|---|---|
+| 1 (file as released) | 3.60% | 1.034 pp | 27.1% | 28.70 pp | 1.32 |
+| 0.5 | 2.93% | 0.540 pp | 27.7% | 18.45 pp | 1.32 |
+| 0.1 | 2.36% | 0.112 pp | 28.3% | 4.74 pp | 1.32 |
+| 0.05 | 2.29% | 0.056 pp | 28.4% | 2.46 pp | 1.32 |
+
+Source: `results/audit.json` → `s1.sampling_rate_box`. Arithmetic on the released counts if non-visitors were kept at rate q in both arms (re-weighted by 1/q). Not a result.
+<!-- END GENERATED: sampling_rate_box -->
+
+## Documented caveats
+
+From the Hugging Face card and the 2021 paper:
+
+1. **Labels were negatively sampled, non-uniformly.** The paper says this was done "so that the original incrementality level cannot be deduced". Neither source says which label was sampled, at what rates, or whether the rates differ by test or arm. The working assumption, tested by the integrity audit, is that non-visitors were subsampled and visitors kept.
+2. **Features are hashed and randomly projected**, so there is no feature-level interpretation.
+3. **Version 1 had an advertiser leak:** its tests had different treatment ratios, so the unreleased test identity confounded treatment and features. For v2, Criteo sub-sampled every test to the same global treatment ratio. Use v2.1 only.
+4. **Exposure and visits share one two-week window**, and the paper says bids react to users' reactions, so a visit can cause a later exposure. The reach model trained only on non-visitors (`PREREGISTRATION.md`, H1) removes that path.
+5. **Criteo's randomization check** is a classifier two-sample test that passed in the paper. On the released file, the arms differ in their features; the audit re-runs the check with stronger diagnostics (`results/audit.json` → `c2st`, `balance`).
+
+## Public count pre-check
+
+Before this repository converted the data, public count queries over the full file gave the arm, exposure, visit and conversion counts and the share of users above five feature thresholds by arm (`PREREGISTRATION.md`, section 0). The audit re-measures them on the exact values (`results/audit.json` → `precheck`).
+
+## Integrity audit (Result 0)
+
+The audit's outcome will be summarized here from `results/audit.json` once it is complete. The estimator rules it follows are fixed in [`PREREGISTRATION.md`](PREREGISTRATION.md).

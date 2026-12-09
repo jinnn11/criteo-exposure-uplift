@@ -61,7 +61,7 @@ def populations(t, y, keys) -> dict[str, np.ndarray | None]:
 
 # ---------------------------------------------------------------------------
 def part_precheck(cfg) -> dict:
-    """Re-measure the public count pre-check shares on the exact float64 values."""
+    """Re-measure the public count pre-check shares (PREREGISTRATION.md, section 0) on float64."""
     d = load_main(["treatment", "visit"])
     t, y = d["treatment"], d["visit"]
     pops = {"all_rows": None, "nonvisitors": y == 0, "visitors": y == 1}
@@ -162,7 +162,8 @@ def part_row_order(cfg) -> dict:
         for f, v in thr.items():
             rec[f"share_{f}_above_{v}"] = float((xs[f][s:e] > v).mean())
         runs.append(rec)
-    # Facts about the first 6,772 rows (float32 merges distinct vectors).
+    # The first 6,772 rows, inspected before the download (DATA.md, file order): all
+    # treated, and float32 merges some of their distinct feature vectors.
     head = 6772
     x32 = np.column_stack([d[f][:head] for f in FEATURES]).astype(np.float64)
     keys32 = fv_hash(x32, cfg["data"]["fv_hash_seed"])

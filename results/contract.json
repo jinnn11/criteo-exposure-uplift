@@ -1,5 +1,5 @@
 {
-  "description": "Released-file data contract. Released-file values only.",
+  "description": "Released-file data contract (see DATA.md). Released-file values only.",
   "cells_TDYC": {
     "T0D0Y0C0": 2016832,
     "T0D0Y0C1": 0,

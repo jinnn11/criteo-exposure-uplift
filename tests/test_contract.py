@@ -1,4 +1,4 @@
-"""Data contract of the released file. Needs `make data`.
+"""Data contract of the released file (DATA.md). Needs `make data`.
 
 Asserts the SHA-256 of the download, the row count, every contract count, the
 derived released-file values to their stated precision, the Parquet schema, and
