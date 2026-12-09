@@ -77,3 +77,7 @@ A critical review of the Step 1 work found gaps that had to be closed before any
 ### Ignore rules anchored to the repository root
 
 - `.gitignore` had `data/`, which also ignored `docs/data/`, where the demo's aggregate `curves.json` is meant to be committed (and which `LICENSE-DATA.md` lists as shared derived results). It is now `/data/`, and `logs/` is `/logs/` for the same reason. `git check-ignore` confirms that `docs/data/curves.json` is no longer ignored while `data/raw/` and `logs/` still are.
+
+### DRP attribution corrected
+
+- The planned prior-work table credited "direct ROI prediction (DRP)" to Du, Lee & Ghaffarizadeh (2019). Reading both papers shows that DRP is Zhou et al.'s model (AAAI 2023), evaluated on Criteo with visits as the cost, while Du et al. (2019) introduced the cost curve and AUCC and ranked by a ratio of incremental value to incremental cost on their own promotion data. `docs/prior_work.md` (sections 3 and 4) now says so, and the README table will cite each paper only for what it contains.

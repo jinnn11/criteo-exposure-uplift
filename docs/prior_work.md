@@ -47,16 +47,18 @@ Web searches on 9 December 2026 (queries listed at the end), plus the arXiv and 
 
 ## 3. Which cost outcome DRP and rDRP used on Criteo
 
-- **Ai, Chen, Wang, Shang, Tao & Li (2024), rDRP, ICDE 2024, [arXiv:2407.01065](https://arxiv.org/abs/2407.01065).** In its offline test on CRITEO-UPLIFT v2, "the visit outcome is treated as the cost factor", and the conversion outcome is the benefit. It uses the same dataset that Zhou, Li, Jiang, Zheng & Wang used to evaluate DRP ("Direct heterogeneous causal learning for resource allocation problems in marketing", presented at AAAI 2023 according to Ai et al.).
-- Whether Du, Lee & Ghaffarizadeh (2019) used Criteo at all was not checked.
-- Consequence: neither ROI paper uses **exposure** as the cost on this dataset. The per-exposure rule here is still ROI ranking and is presented that way; what differs is the cost outcome (exposure), the reach decomposition, the sampling-rate sensitivity of the cost side, and evaluation on a randomized holdout with paired CIs.
+- **Zhou, Li, Jiang, Zheng & Wang (2023), "Direct Heterogeneous Causal Learning for Resource Allocation Problems in Marketing", AAAI 2023, [arXiv:2211.15728](https://arxiv.org/abs/2211.15728)**, read directly. DRP is their name for their own model ("the direct ROI prediction model in this paper"). On CRITEO-UPLIFT v2 they take "the visit label as the cost and the conversion label as the reward", and they score ROI rankings with AUCC, which they credit to Du, Lee & Ghaffarizadeh (2019).
+- **Ai, Chen, Wang, Shang, Tao & Li (2024), rDRP, ICDE 2024, [arXiv:2407.01065](https://arxiv.org/abs/2407.01065).** Builds on DRP and attributes it to Zhou et al. In its offline test on CRITEO-UPLIFT v2, "the visit outcome is treated as the cost factor", and the conversion outcome is the benefit.
+- **Du, Lee & Ghaffarizadeh (2019), "Improve User Retention with Causal Learning", PMLR 104 ([paper](https://proceedings.mlr.press/v104/du19a.html))**, read directly. They propose the cost curve and its normalized area (AUCC); they rank users by the ratio of the estimated effects on value and on cost (a "causal ratio", plus a Lagrangian variant); and they propose a one-stage Direct Ranking Model (DRM). Their data come from a randomized promotion experiment at their own company (over a million trips, about 70 features), not from Criteo, and the paper never uses the name DRP.
+- Consequence: none of these ROI papers uses **exposure** as the cost on this dataset. The per-exposure rule here is still ROI ranking and is presented that way; what differs is the cost outcome (exposure), the reach decomposition, the sampling-rate sensitivity of the cost side, and evaluation on a randomized holdout with paired CIs.
 
-## 4. Updates to the planned prior-work table
+## 4. Updates for the README's prior-work table
 
 1. Add the Criteo keynote (practitioner framing of exposure-aware decisions) and Ai et al.'s cost definition (visit as cost, conversion as benefit).
 2. Add Nyberg et al. (2021), the class-flipping paper, Diemert et al. (2021, section 4.2) and Rank-Learner (selective subsampling of the Criteo RCT, checked with a treatment classifier) as the closest work on sampling and uplift.
 3. Describe Akash-420bit's duplicate figure as float32-based: the cast inflates their count by about 31%, but exact float64 duplicates still cover 20.1% of rows and keep-first still biases the lift (+38.2%). Give their ITT–exposure Spearman range as 0.467–0.903 over seven score orderings.
 4. Quote UpliftBench's "strong internal validity" from the arXiv abstract, not the README.
+5. Cite DRP (direct ROI prediction) as Zhou et al. (AAAI 2023), not as Du et al. (2019). Cite Du et al. (2019) only for what its paper confirms: the cost curve and AUCC, and ranking by the ratio of incremental value to incremental cost (their causal ratio, its Lagrangian variant and the Direct Ranking Model), on their own promotion experiment.
 
 ## Queries used (9 December 2026)
 
@@ -70,3 +72,4 @@ Web searches on 9 December 2026 (queries listed at the end), plus the arXiv and 
 8. `arXiv uplift "Criteo" exposure "noncompliance" OR "non-compliance" instrumental variable heterogeneous effect targeting 2025 2026`
 9. `"negative downsampling" OR "negative sampling" "treatment effect" OR "uplift" calibration A/B test logs arXiv`
 10. `"outcome-dependent sampling" randomized trial treatment effect estimation case-control odds ratio covariate adjustment weighting known sampling fraction`
+11. `"Direct Heterogeneous Causal Learning for Resource Allocation Problems in Marketing" AAAI 2023 Zhou` (then the arXiv PDF of Zhou et al. and the PMLR PDF of Du et al., read directly)
