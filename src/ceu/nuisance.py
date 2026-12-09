@@ -192,7 +192,7 @@ def crossfit_logistic_deciles(
     for k in range(folds):
         test = fold == k
         fit = (~test) & fit_pop
-        model = LogisticRegression(penalty=None, solver="lbfgs", max_iter=1000, tol=1e-8)
+        model = LogisticRegression(C=np.inf, solver="lbfgs", max_iter=1000, tol=1e-8)  # unpenalized
         model.fit(_onehot(codes[fit], sizes), label[fit])
         oof[test] = model.predict_proba(_onehot(codes[test], sizes))[:, 1]
         info.append({"fold": k, "n_fit": int(fit.sum()), "n_iter": int(model.n_iter_[0])})

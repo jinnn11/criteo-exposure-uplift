@@ -152,7 +152,68 @@ def render_file_facts(contract: dict, audit: dict) -> str:
     return "\n".join(lines)
 
 
-def build_data_card(text: str, contract: dict, audit: dict) -> str:
+def build_data_card(text: str, contract: dict, audit: dict, sim: dict | None = None) -> str:
     text = fill(text, "file_facts", render_file_facts(contract, audit))
     text = fill(text, "contract", render_contract(contract))
-    return fill(text, "sampling_rate_box", render_sampling_box(audit))
+    text = fill(text, "sampling_rate_box", render_sampling_box(audit))
+    if sim is not None and "effects" in audit and "design_check" in audit:
+        text = fill(text, "result0", render_result0(audit, sim))
+    return text
+
+
+def _pct(v: float, d: int = 1) -> str:
+    return f"{100 * v:+.{d}f}%"
+
+
+def _ci(ci: list[float], d: int = 1) -> str:
+    return f"[{100 * ci[0]:+.{d}f}, {100 * ci[1]:+.{d}f}]"
+
+
+def render_result0(audit: dict, sim: dict) -> str:
+    """Result 0 in three plain sentences, from results/audit.json and results/pipeline_sim.json."""
+    est = audit["effects"]["estimates"]
+    ht, dim, adj = est["ht_lgb"], est["dim"], est["aipw_phat"]
+    q = audit["effects"]["F"]["quoted"]
+    checks = audit["design_check"]["models"]
+    passed = [m for m in ("lgb", "logit") if checks[m]["passed"]]
+    cells = [c for c in sim["cells"] if "fitted" in c]
+
+    def rng(key: str) -> str:
+        b = [c["fitted"]["bias_vs_truth"][key]["bias_pts"] for c in cells]
+        return f"{min(b):+.1f} to {max(b):+.1f} points"
+
+    s1 = (
+        f"On the released file, the ad's relative visit lift is {_pct(ht['rel'])} "
+        f"{_ci(ht['rel_ci95'])} with the design-based estimator (HT-design, the pre-registered "
+        f"primary), {_pct(dim['rel'])} {_ci(dim['rel_ci95'])} with the plain difference in means, "
+        f"and {_pct(adj['rel'])} {_ci(adj['rel_ci95'])} with covariate adjustment (AIPW with the "
+        f"all-rows propensity), all with 95% paired bootstrap intervals."
+    )
+    s2 = (
+        f"The share of the covariate adjustment that is the sampling footprint of the ad's own "
+        f"effect is {100 * q['point']:.0f}% [{100 * q['ci95'][0]:.0f}, {100 * q['ci95'][1]:.0f}] "
+        f"(the most conservative pre-registered version, {q['version']}), which the pre-registered "
+        f'rules read as "{q["reading"]}"; the design propensity '
+        + (
+            f"passed the weighted balance check ({', '.join(passed)})."
+            if passed
+            else "did not pass the weighted balance check, so this share is a labelled bound."
+        )
+    )
+    s3 = (
+        f"In a simulation of Criteo's documented release pipeline, calibrated to the released "
+        f"file, with a known lift (q from {min(c['q'] for c in cells):g} to "
+        f"{max(c['q'] for c in cells):g}, 3 and 8 pooled tests), the bias against the truth was "
+        f"{rng('aipw_phat')} for covariate adjustment (AIPW), {rng('dim')} for the difference "
+        f"in means, {rng('ht_lgb')} for HT-design, and {rng('ht_lgb_trueq')} for HT-design "
+        f"corrected at the true sampling rate."
+    )
+    return "\n\n".join(
+        [
+            s1,
+            s2,
+            s3,
+            "Source: `results/audit.json` → `effects`, `design_check`; "
+            "`results/pipeline_sim.json` → `cells` (fitted nuisances; simulated numbers).",
+        ]
+    )

@@ -1,7 +1,8 @@
 #!/usr/bin/env python
 """Write the generated sections of the reports from results/*.json.
 
-Today this fills DATA.md (file facts, the data contract, the sampling-rate box).
+Today this fills DATA.md (file facts, the data contract, the sampling-rate box and
+the Result 0 summary).
 README.md and RESULTS.md sections are added as their results exist. With
 --check, nothing is written and the exit code is 1 if a report is out of date.
 """
@@ -24,8 +25,10 @@ def main() -> int:
     args = ap.parse_args()
     contract = read_json(RESULTS / "contract.json")
     audit = read_json(RESULTS / "audit.json")
+    sim_file = RESULTS / "pipeline_sim.json"
+    sim = read_json(sim_file) if sim_file.exists() else None
     old = DATA_CARD.read_text()
-    new = build_data_card(old, contract, audit)
+    new = build_data_card(old, contract, audit, sim)
     if args.check:
         if new != old:
             print("DATA.md is out of date; run `make report`", file=sys.stderr)
