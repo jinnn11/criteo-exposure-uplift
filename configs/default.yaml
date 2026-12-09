@@ -100,3 +100,6 @@ simulation:
   # Full-size replications per grid cell with p̂_nv fitted as on the real file
   # (Amendment 1, A1.8); the final number is fixed from a timing run, at least this.
   min_full_size_reps_per_cell: 3
+  # Fixed from the timing run of 9 Dec 2026 before the grid ran (docs/decisions.md):
+  # about 4 minutes of model fitting per full-size release on the shared laptop.
+  full_size_reps_per_cell: 3
