@@ -217,3 +217,12 @@ Row order has no other use.
 Duplicated feature vectors are almost all non-visitors (`results/audit.json` → `duplicates.by_visit_status`). Dropping them (R3) removes about one in five non-visitors and under 1% of visitors, so R3 is read as a change of population next to R2, not as evidence that duplicated rows are artifacts.
 
 Everything else in sections 0–9 stands.
+
+### Amendment 2, 9 December 2026: the "both" reading of F
+
+Written in the same step as Amendment 1, before any result it governs. As first written, A2.3 gave "both footprint and design-level imbalance" to every CI that lies above 0% but not above 50%. A CI such as 30% to 110% fits that rule, yet it does not rule out a share of 100%, all footprint, so it cannot show that real imbalance remains. A2.3 and A2.5 now read:
+
+3. If the CI lies above 0% and below 100%: "both footprint and design-level imbalance", with F and its CI.
+5. Otherwise (the CI includes 50%, and also 0% or 100%): "inconclusive"; F and its CI are reported, and the three lifts carry the result.
+
+A2.1, A2.2 and A2.4 are unchanged, and the five rules still give every CI exactly one reading.
