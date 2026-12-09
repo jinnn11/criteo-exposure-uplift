@@ -109,15 +109,20 @@ def share_diff(ind: np.ndarray, t: np.ndarray) -> dict:
     n1, n0 = int(t.sum()), int((~t).sum())
     p1 = float(ind[t].mean()) if n1 else float("nan")
     p0 = float(ind[~t].mean()) if n0 else float("nan")
-    se = np.sqrt(p1 * (1 - p1) / n1 + p0 * (1 - p0) / n0)
-    pp = (p1 * n1 + p0 * n0) / (n1 + n0)
-    se_pooled = np.sqrt(pp * (1 - pp) * (1 / n1 + 1 / n0))
+    if n1 == 0 or n0 == 0:  # an empty arm: shares are reported, no test is possible
+        z = z_pooled = float("nan")
+    else:
+        se = np.sqrt(p1 * (1 - p1) / n1 + p0 * (1 - p0) / n0)
+        pp = (p1 * n1 + p0 * n0) / (n1 + n0)
+        se_pooled = np.sqrt(pp * (1 - pp) * (1 / n1 + 1 / n0))
+        z = float((p1 - p0) / se) if se > 0 else 0.0
+        z_pooled = float((p1 - p0) / se_pooled) if se_pooled > 0 else 0.0
     return {
         "share_treated": p1,
         "share_control": p0,
         "diff_pp": 100 * (p1 - p0),
-        "z": float((p1 - p0) / se) if se > 0 else 0.0,
-        "z_pooled": float((p1 - p0) / se_pooled) if se_pooled > 0 else 0.0,
+        "z": z,
+        "z_pooled": z_pooled,
         "n_treated": n1,
         "n_control": n0,
     }
@@ -387,6 +392,16 @@ def duplicate_profile(
     keep64 = ex64["keep_first_mask"]
     dropped64 = ~keep64
 
+    # Who sits in duplicated vectors: dropping them all (R3) removes these shares.
+    by_visit = {}
+    for name, m in (("visitors", y == 1), ("nonvisitors", y == 0)):
+        by_visit[name] = {
+            "rows": int(m.sum()),
+            "rows_in_duplicated_vectors": int((flagged & m).sum()),
+            "share_in_duplicated_vectors": float(flagged[m].mean()) if m.any() else float("nan"),
+            "flagged_share_by_arm": share_diff(flagged[m], t_b[m]),
+        }
+
     out = {
         "rows": n,
         "distinct_feature_vectors": n_groups,
@@ -418,14 +433,16 @@ def duplicate_profile(
             "unique": _rates(t[~flagged], y[~flagged])
             | {"exposure_rate_treated": float(d[~flagged & t_b].mean())},
         },
+        "by_visit_status": by_visit,
         "row_level_split_straddle": {
             "eval_share": eval_share,
             "seed": split_seed,
             "straddling_groups": int(straddle.sum()),
             "rows_in_straddling_groups": int(gsize[straddle].sum()),
             "share_of_duplicated_groups": float(straddle.sum() / dup.sum()),
-            "grouped_split_straddling_groups": 0,
-            "note": "The primary split assigns whole fv_key groups, so none straddle by construction.",
+            "note": "A seeded row-level random split, for comparison. The primary split assigns "
+            "whole fv_key groups; that none straddle it is asserted on the saved split by "
+            "tests/test_leakage.py, not measured here.",
         },
         "keep_first_on_all_columns_float64": {
             "extra_copies_dropped": ex64["extra_copies"],
@@ -440,10 +457,15 @@ def duplicate_profile(
     if keys32 is not None:
         ex32 = exact_duplicate_rows(keys32, code)
         keep32 = ex32["keep_first_mask"]
+        extra_over_64 = ex32["extra_copies"] - ex64["extra_copies"]
         out["keep_first_on_all_columns_float32"] = {
             "note": "Same rule after casting features to float32, which merges distinct vectors.",
             "distinct_feature_vectors_float32": int(np.unique(keys32).size),
             "extra_copies_dropped": ex32["extra_copies"],
+            "extra_copies_over_float64": extra_over_64,
+            "inflation_over_float64": (
+                extra_over_64 / ex64["extra_copies"] if ex64["extra_copies"] else float("nan")
+            ),
             "share_of_rows_dropped": ex32["extra_copies"] / n,
             "dropped_treated_nonvisitor_share": float((t_b & (y == 0))[~keep32].mean()),
             "dropped_treated_share": float(t_b[~keep32].mean()),

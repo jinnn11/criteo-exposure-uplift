@@ -137,6 +137,29 @@ def test_keep_first_shifts_arm_share_but_fv_key_flag_does_not():
     assert out["keep_first_on_all_columns_float64"]["dropped_treated_share"] > 0.95
 
 
+def test_duplicate_shares_by_visit_status_and_float32_inflation():
+    keys, t, y = _duplicated_design(n_vectors=2000, copies=2)
+    # Visitors only among the unique vectors (the last 2,000 rows), as in the released file
+    # where duplicated vectors are almost all non-visitors.
+    y[-2000:-1000] = 1
+    z = np.zeros_like(y)
+    # A coarser key that merges each unique vector with its neighbour (like a float32 cast).
+    keys32 = keys.copy()
+    keys32[-2000::2] = keys32[-1999::2]
+    out = A.duplicate_profile(keys, t, y, z, z, split_seed=0, eval_share=0.3, keys32=keys32)
+    vis, nv = out["by_visit_status"]["visitors"], out["by_visit_status"]["nonvisitors"]
+    assert vis["rows"] == 1000 and vis["rows_in_duplicated_vectors"] == 0
+    assert nv["rows"] == 5000 and nv["rows_in_duplicated_vectors"] == 4000
+    assert nv["share_in_duplicated_vectors"] == pytest.approx(0.8)
+    f32 = out["keep_first_on_all_columns_float32"]
+    f64 = out["keep_first_on_all_columns_float64"]
+    extra = f32["extra_copies_dropped"] - f64["extra_copies_dropped"]
+    assert f32["extra_copies_over_float64"] == extra > 0
+    assert f32["inflation_over_float64"] == pytest.approx(
+        f32["extra_copies_over_float64"] / f64["extra_copies_dropped"]
+    )
+
+
 def test_row_level_split_straddles_but_grouped_split_cannot():
     keys, t, y = _duplicated_design(n_vectors=5000)
     z = np.zeros_like(y)
@@ -145,6 +168,8 @@ def test_row_level_split_straddles_but_grouped_split_cannot():
     assert out["row_level_split_straddle"]["share_of_duplicated_groups"] == pytest.approx(
         0.42, abs=0.03
     )
+    # The grouped split is not measured by the audit (no constant is written as a result).
+    assert "grouped_split_straddling_groups" not in out["row_level_split_straddle"]
     folds = A.grouped_folds(keys, 10, salt=9)
     _, inv = A.group_sizes(keys)
     for g in np.unique(inv)[:200]:

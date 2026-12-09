@@ -191,7 +191,7 @@
       "written_utc": "2026-12-09T21:49:22Z"
     },
     "duplicates": {
-      "written_utc": "2026-12-09T21:45:09Z"
+      "written_utc": "2026-12-09T22:36:57Z"
     },
     "s1": {
       "written_utc": "2026-12-09T21:45:10Z"
@@ -1447,14 +1447,43 @@
         "exposure_rate_treated": 0.04410811480142914
       }
     },
+    "by_visit_status": {
+      "visitors": {
+        "rows": 656929,
+        "rows_in_duplicated_vectors": 5029,
+        "share_in_duplicated_vectors": 0.007655317393508279,
+        "flagged_share_by_arm": {
+          "share_treated": 0.007513556994854583,
+          "share_control": 0.0086761126022096,
+          "diff_pp": -0.1162555607355017,
+          "z": -3.351857821680424,
+          "z_pooled": -3.5374728656245855,
+          "n_treated": 576824,
+          "n_control": 80105
+        }
+      },
+      "nonvisitors": {
+        "rows": 13322663,
+        "rows_in_duplicated_vectors": 2806685,
+        "share_in_duplicated_vectors": 0.21066996890936895,
+        "flagged_share_by_arm": {
+          "share_treated": 0.21061317827942058,
+          "share_control": 0.2109883222796941,
+          "diff_pp": -0.03751440002735251,
+          "z": -1.2029858422090192,
+          "z_pooled": -1.2035328854574567,
+          "n_treated": 11305831,
+          "n_control": 2016832
+        }
+      }
+    },
     "row_level_split_straddle": {
       "eval_share": 0.3,
       "seed": 20261209,
       "straddling_groups": 575336,
       "rows_in_straddling_groups": 1468221,
       "share_of_duplicated_groups": 0.4853292617602524,
-      "grouped_split_straddling_groups": 0,
-      "note": "The primary split assigns whole fv_key groups, so none straddle by construction."
+      "note": "A seeded row-level random split, for comparison. The primary split assigns whole fv_key groups; that none straddle it is asserted on the saved split by tests/test_leakage.py, not measured here."
     },
     "keep_first_on_all_columns_float64": {
       "extra_copies_dropped": 1259545,
@@ -1490,6 +1519,8 @@
       "note": "Same rule after casting features to float32, which merges distinct vectors.",
       "distinct_feature_vectors_float32": 11859441,
       "extra_copies_dropped": 1655747,
+      "extra_copies_over_float64": 396202,
+      "inflation_over_float64": 0.3145596227209032,
       "share_of_rows_dropped": 0.11844029496712065,
       "dropped_treated_nonvisitor_share": 0.9588179836653788,
       "dropped_treated_share": 0.9588379142465606,
