@@ -80,4 +80,11 @@ A critical review of the Step 1 work found gaps that had to be closed before any
 
 ### DRP attribution corrected
 
-- The planned prior-work table credited "direct ROI prediction (DRP)" to Du, Lee & Ghaffarizadeh (2019). Reading both papers shows that DRP is Zhou et al.'s model (AAAI 2023), evaluated on Criteo with visits as the cost, while Du et al. (2019) introduced the cost curve and AUCC and ranked by a ratio of incremental value to incremental cost on their own promotion data. `docs/prior_work.md` (sections 3 and 4) now says so, and the README table will cite each paper only for what it contains.
+- Earlier notes credited "direct ROI prediction (DRP)" to Du, Lee & Ghaffarizadeh (2019). Reading both papers shows that DRP is Zhou et al.'s model (AAAI 2023), evaluated on Criteo with visits as the cost, while Du et al. (2019) introduced the cost curve and AUCC and ranked by a ratio of incremental value to incremental cost on their own promotion data. `docs/prior_work.md` (sections 3 and 4) now says so, and the README table will cite each paper only for what it contains.
+
+### Where the fixes differ from the review's suggestions
+
+No review point was rejected. Three were adapted:
+- **The ten H2 cells instead of a 2 × 3 × 2 grid.** The R2(c) correction changes HT-design's propensity, so it has no AIPW counterpart; AIPW at r is defined once, with re-calibrated nuisances. DiM at r = 1 is added because section 2's robustness label already names it.
+- **"Upper bound" became a bound on either side of F_null.** When the balance check fails, an under-correcting propensity pulls F toward the value a constant propensity gives. F is an upper bound only when it lies below that value, so the label says which side it is on, and the wording rules follow from that.
+- **The weighted C2ST is reported, not thresholded.** The pass/fail check is weighted mean balance (|z| < 5) on the 12 features and the prognostic score, as the review suggested; the reason a C2ST threshold was not added is above.
