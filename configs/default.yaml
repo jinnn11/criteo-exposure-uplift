@@ -34,8 +34,21 @@ lightgbm:
     min_data_in_leaf: 50000
     max_rounds: 2000
     early_stopping_rounds: 50
+  propensity_nv_sensitivity:  # report-only (PREREGISTRATION.md, Amendment 1, A1.5): the C2ST settings
+    objective: binary
+    learning_rate: 0.05
+    num_leaves: 63
+    min_data_in_leaf: 200
+    max_rounds: 2000
+    early_stopping_rounds: 50
 
 propensity_clip: [0.75, 0.95]
+
+# Ties at top-u / budget cut points are broken by a seeded uniform key shared by all
+# policies (Amendment 1, A5.1). Any fixed value; distinct from the other seeds.
+tie_break_seed: 1729
+# The DR-Wald learner (P10) uses this floor percentile of ê on validation (A5.4).
+p10_floor_percentile: 1.0
 
 budgets:
   user_fractions: [0.01, 0.02, 0.05, 0.10, 0.20, 0.50]
@@ -75,3 +88,15 @@ audit:
     inner_val_share: 0.10
   s1_bootstrap_reps: 2000
   straddle_split_eval_share: 0.30
+  # Every out-of-fold audit model uses the C2ST's grouped folds and inner early-stopping
+  # split (Amendment 1, A5.2).
+  crossfit_folds: 5
+  crossfit_inner_val_share: 0.10
+  # Balance among non-visitors after HT weighting passes if every |z| is below this
+  # (12 features and the prognostic score; Amendment 1, A1.2).
+  weighted_balance_max_abs_z: 5.0
+
+simulation:
+  # Full-size replications per grid cell with p̂_nv fitted as on the real file
+  # (Amendment 1, A1.8); the final number is fixed from a timing run, at least this.
+  min_full_size_reps_per_cell: 3

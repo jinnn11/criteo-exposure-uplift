@@ -147,3 +147,73 @@ P0 random; P1 baseline μ̂0(x); P2 threshold −|μ̂0(x) − 0.5|; P3 response
 - H2 flips with r: report the crossing r; the per-exposure decision cannot be settled from the released file.
 - Result 0 finds real confounding (share near 0% and the simulation fails to reproduce the pattern): report that the adjusted numbers are the better guide and that HT-design and AIPW-p̂ agree.
 - Arms turn out balanced: report "randomization checks passed"; S2 becomes a variance-reduction result.
+
+## Amendments
+
+### Amendment 1, 9 December 2026: rules the plan left open
+
+**Why here, and when.** The opening paragraph of this file promised that later changes would be listed in `RESULTS.md` and that this file would change only for typos. This amendment is appended instead, because it was written before any result it governs existed and a reader of the plan needs it next to the plan. `RESULTS.md` will list it under "Deviations from the pre-registration" as well. The text above this section is unchanged from commit `db63e78` (`git diff db63e78 -- PREREGISTRATION.md` shows only this section).
+
+**What existed when it was written.** `results/contract.json`, `results/manifest.json` and the descriptive parts of `results/audit.json`: `precheck`, `balance`, `row_order` (the file's 13 arm-pure blocks, with their visit, exposure and conversion rates), `duplicates` (including difference-in-means lifts on duplicate subsets), `s1` (released-file marginal ITT, Wald and naive gaps) and `c2st` (out-of-fold treatment classifiers on all rows and on non-visitors). Nothing else: no p̂_nv, outcome model, footprint test or prognostic score; no HT-design, CUPAC, Lin, AIPW or post-stratified estimate; no pipeline simulation; no split, learner or policy value.
+
+#### A1. Checking that p̂_nv corrects the design imbalance (Result 0)
+
+A propensity that learns nothing is perfectly calibrated, so calibration plots cannot show that p̂_nv works. With a constant propensity, arithmetic on the released counts puts the footprint share F at about 100% or above for any adjusted estimate below the difference in means: the "entirely footprint" reading, whatever the truth. F is therefore read only together with the following, all computed with the audit's cross-fitted p̂_nv (section 2) before F is interpreted.
+
+1. **Discrimination (report-only).** The out-of-fold AUC of p̂_nv among non-visitors, next to the non-visitor C2ST AUC (`results/audit.json` → `c2st.nonvisitors`), and the share of the C2ST's excess AUC over 0.5 that p̂_nv reaches.
+2. **Balance after weighting (the pass/fail check).** Among non-visitors, weight treated rows by 1/p̂_nv and control rows by 1/(1 − p̂_nv), with p̂_nv clipped as in section 2. The check **passes** if each of the 12 features (exact float64 values) and the out-of-fold prognostic score has a weighted mean difference with |z| < 5, where z uses the linearized standard error with the weights treated as fixed. Reported whatever the outcome: each weighted SMD and z, and a weighted C2ST (the non-visitor C2ST re-run with these weights as sample weights in fitting, early stopping and the AUC, with the same folds and settings), with its AUC, a weighted-DeLong 95% CI, and the share of the unweighted C2ST's excess AUC that the weighting removes.
+3. **The logistic cross-check (section 2) as a second propensity model.** The logistic regression on decile dummies of all 12 features (bins as in A5.3, no penalty), cross-fitted on non-visitors in the same folds, gets the same checks, and every F is computed with it too.
+4. **A propensity that corrects nothing.** Every F is also computed with p̂_nv replaced by a constant, the treated share among non-visitors. These values, F_null, are what an under-fitted p̂_nv drifts toward.
+5. **A report-only sensitivity.** A less regularized p̂_nv with the C2ST's settings (63 leaves, at least 200 rows per leaf, otherwise as in section 2) gets the same checks and F values. It never supplies the quoted F.
+6. **Which F is quoted.** Each propensity model gives the four versions of F in section 3. The quoted F is the version with the smallest point estimate among the models that pass the balance check (the primary LightGBM p̂_nv and the logistic model of A1.3), with that version's own paired-bootstrap CI. If neither passes, it is the smallest of all eight, labelled "design correction incomplete".
+7. **Reading a labelled F.** If a propensity under-corrects, moving estimates in the right direction but not far enough, F lies between the true share and F_null. A labelled F is therefore a bound: an upper bound on the footprint share when it is below F_null for the same version, a lower bound when above. A labelled F is never described as "entirely" footprint, in `RESULTS.md`, the README or anything drawn from them. It supports "mostly" only as a lower bound whose 95% CI lies above 50%, and "near 0%" only as an upper bound whose CI lies below 50%. Otherwise it reads "inconclusive".
+8. **The pipeline simulation fits p̂_nv as on the real file.** HT-design in the simulation uses a p̂_nv fitted with the section 2 LightGBM settings, cross-fitted in 5 folds with early stopping as in A5.2, on simulated releases with the real file's row count, not cell means on the true strata. The oracle-strata version is reported beside it as the target; the gap between the two is the under-fitting bias. The balance check and F are computed on each simulated release too, so the check's ability to flag an under-fitted p̂_nv is measured where the truth is known. The number of full-size replications per grid cell, at least 3, is fixed in `docs/decisions.md` from a timing run before the grid runs. The unit test with strata cell means stays, as a test of the estimator's target.
+
+#### A2. Reading the footprint share F
+
+The 50% and 100% thresholds were fixed when the analysis was planned; they are written down here so that the wording follows from the CI. The rules apply in order to the quoted F and its 95% paired-bootstrap CI, and the first that matches gives the reading.
+
+1. If the 95% CI of the denominator, ITT_DiM − ITT_AIPW-p̂, includes 0, F is not reported. The readout is the three lifts and their paired differences.
+2. If the CI lies above 50%: "mostly footprint". "Entirely" is used only if, in addition, the CI reaches 100% (its upper bound is at least 100%), the point estimate is at least 100%, and the propensity behind the quoted F passed the balance check (A1.2).
+3. If the CI lies above 0%: "both footprint and design-level imbalance", with F and its CI.
+4. If the CI lies below 50% (so it includes 0% or lies below it): "near 0%: the imbalance is real confounding, and the adjusted number is the better guide".
+5. Otherwise (the CI includes 0% and reaches 50%): "inconclusive"; the three lifts carry the result.
+
+A labelled F (A1.7) takes only the readings A1.7 allows.
+
+#### A3. Which cells decide whether H2 is robust
+
+Re-weighting at r, as planned: every non-visitor gets weight r ∈ {1, 2, 5, 10, 20} in both arms (r = 1/q). HT numerators are unchanged by the re-weighting; user counts (top-u sets), exposure counts (h^D) and the budget totals are re-weighted. Concretely, with w_i = r for non-visitors and 1 for visitors:
+
+- **Budgets.** R2 budgets with the ê⁻-based cost model (section 8, R4): e_r(x) = [μ̂1·â + r(1 − μ̂1)·ê⁻] / [μ̂1 + r(1 − μ̂1)] from the training models, E_all,r = Σ_i w_i e_r(x_i), and S_π(b) at r is the shortest prefix of π with Σ w_i e_r(x_i) ≥ b·E_all,r. At r = 1 the primary sets (budgeted with ê, section 3) are used, and the r = 1 sets budgeted with e_1 are reported beside them. Every estimator at a given r evaluates the same sets.
+- **HT-design.** VPE = 1000 · Σ_S h^Y / Σ_S w_i h^D_i. In R2(a), h^Y and h^D use p̂_nv as fitted. In R2(c) they use the corrected propensity of section 2 at the same r, with μ̂_t the training-fitted outcome models (the μ̂0 and μ̂1 of P1 and P3).
+- **AIPW-p̂.** The evaluation nuisances, 3-fold cross-fitted on the evaluation set with folds grouped by feature vector, are m_0 and m_1 (visit given arm), p̂ (the all-rows treatment propensity), â (exposure among treated visitors) and ê⁻ (exposure among treated non-visitors). At r they are re-calibrated to the re-weighted population: m_t,r = m_t / (m_t + r(1 − m_t)); p̂_r = p̂·(m_1 + r(1 − m_1)) / [p̂·(m_1 + r(1 − m_1)) + (1 − p̂)·(m_0 + r(1 − m_0))]; e_r = [m_1·â + r(1 − m_1)·ê⁻] / [m_1 + r(1 − m_1)]. Then Γ^Y_r = m_1,r − m_0,r + T(Y − m_1,r)/p̂_r − (1 − T)(Y − m_0,r)/(1 − p̂_r), Γ^D_r = e_r + T(D − e_r)/p̂_r, and VPE = 1000 · Σ_S w_i Γ^Y_r,i / Σ_S w_i Γ^D_r,i. At r = 1 this is the AIPW-p̂ of section 3, with its exposure model written as m_1·â + (1 − m_1)·ê⁻.
+- **DiM.** 1000·(ȳ_T − ȳ_C)/d̄_T within S, with w-weighted means.
+- **R2(b)** re-derives the T-learner, reach and per-exposure rankings for that population analytically, without refitting (the μ_t,r and e_r of section 8, from the training models), and evaluates them on sets budgeted with the same e_r.
+- **Bootstrap.** Each user's Poisson weight multiplies w_i; the sets stay at their full-sample cut points.
+
+**The rule.** G(10%) is called robust if and only if its 95% paired-bootstrap CI excludes 0, with the same sign, in all ten of these cells, each with the 2,000-replicate headline bootstrap: HT-design R2(a) at r = 1 (the primary estimate), 5 and 20; HT-design R2(c) at r = 1, 5 and 20; AIPW-p̂ at r = 1, 5 and 20; and DiM at r = 1 (the robustness label of section 2). R2(b) is report-only: it compares re-derived T-learner and per-exposure rankings, not the selected ITT* and τc*, so it answers a different question. DiM at r = 5 and 20 is report-only.
+
+**Readings.** If all ten CIs include 0: the null reading, quoting the upper end of the primary cell's CI. If the point estimate of G(10%) under HT-design R2(a) changes sign between r = 1 and r = 20: "depends on the unknown sampling rate", with the crossing point, the r at which that point estimate changes sign, by linear interpolation in log r between adjacent values of {1, 2, 5, 10, 20}. Any other failure is "not robust", naming the cells that fail.
+
+#### A4. The file's arm-pure blocks (exploratory only)
+
+The released file is stored in 13 arm-pure blocks (`results/audit.json` → `row_order.runs`). Nothing documents that blocks are tests. They enter the analysis only through these two exploratory outputs, which are labelled as such, never primary, never used to choose, tune or re-weight any estimator, and reported in full whatever they show:
+
+1. **Arm ratio by block pair.** Under each of the two adjacent pairings in file order (each treated block with the control block after it; each control block with the treated block after it), every pair's treated share, with a binomial z against 0.85.
+2. **Block-stratified lifts.** Under each pairing, the within-pair visit ITT and relative lift under DiM and under HT-design (with the audit's p̂_nv), with analytic standard errors, and their row-weighted combination. Rows of the unpaired block are left out and counted.
+
+Row order has no other use.
+
+#### A5. Details fixed before any estimate
+
+1. **Ties.** Policy orders sort by score, highest first, and break ties with a seeded uniform random key drawn once per row of the set being ranked (`tie_break_seed` in `configs/default.yaml`) and shared by all policies. S_π(u) and S_π(b) are prefixes of this order. Identical feature vectors always tie, so this matters.
+2. **Audit cross-fitting.** Every out-of-fold model of the audit (p̂_nv and its logistic cross-check, the all-rows p̂, μ̂0, μ̂1 and the prognostic score) uses the C2ST's five folds, assigned by the same seeded hash of the feature-vector key, and stops early on an inner 10% split of each training fold, also grouped by that key (`results/audit.json` → `c2st.settings`). For p̂_nv the early-stopping set is the inner split's non-visitors.
+3. **Post-stratification bins.** The "f6 × f7 decile bins" are the bins of `ceu.audit.quantile_bins` on each feature's exact float64 values (deciles, with a point mass holding at least 1% of rows on a decile edge in its own bin), computed once on the population being estimated (the whole file in the audit, the whole evaluation set for policy values) and crossed. Most f7 values sit at its minimum, so f7 has far fewer than ten bins. A stratum with no row in one arm is dropped, and its rows are counted.
+4. **P10's floor.** The DR-Wald learner (P10) uses the 1st percentile of ê on validation as its floor, both in max(ê, f) and in θpre (the P9 score with that floor), whatever floor the P9 selection picks.
+
+#### A6. Reading R3
+
+Duplicated feature vectors are almost all non-visitors (`results/audit.json` → `duplicates.by_visit_status`). Dropping them (R3) removes about one in five non-visitors and under 1% of visitors, so R3 is read as a change of population next to R2, not as evidence that duplicated rows are artifacts.
+
+Everything else in sections 0–9 stands.
