@@ -1,0 +1,21 @@
+{
+  "raw": {
+    "url": "https://huggingface.co/datasets/criteo/criteo-uplift/resolve/main/criteo-research-uplift-v2.1.csv.gz",
+    "file": "data/raw/criteo-research-uplift-v2.1.csv.gz",
+    "bytes": 311422618,
+    "sha256": "2716e1bf0fd157a93b5bf86924d9088419dfbac2022c6cd90030220634f616dc"
+  },
+  "parquet": {
+    "file": "data/interim/criteo.parquet",
+    "bytes": 328093854,
+    "sha256": "b49838d4abdf2032dfff56c6220f60786f08670857033cf8d1f243be81705a0c",
+    "rows": 13979592,
+    "pyarrow": "26.0.1",
+    "note": "Parquet bytes depend on the pyarrow version; the contract counts do not."
+  },
+  "features_f64": {
+    "file": "data/interim/features_f64.parquet",
+    "bytes": 266111417,
+    "sha256": "eda583fa6d34bbfb28abac5381c01fa4ded2614fe697e77767d26e9329355196"
+  }
+}
