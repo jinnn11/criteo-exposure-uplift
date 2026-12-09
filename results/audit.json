@@ -188,7 +188,7 @@
       "written_utc": "2026-12-09T21:44:46Z"
     },
     "row_order": {
-      "written_utc": "2026-12-09T21:44:47Z"
+      "written_utc": "2026-12-09T21:49:22Z"
     },
     "duplicates": {
       "written_utc": "2026-12-09T21:45:09Z"
@@ -1157,6 +1157,7 @@
         "visit_rate": 0.025020644140249855,
         "exposure_rate": 0.026340864054859123,
         "conversion_rate": 0.004760042492559405,
+        "share_rows_in_duplicated_vectors": 0.2821871356091632,
         "share_f0_above_21.92341": 0.6916426812955744,
         "share_f4_above_10.28054": 0.04634661085225795,
         "share_f9_above_13.19007": 0.09849960488524442,
@@ -1170,6 +1171,7 @@
         "visit_rate": 0.0280702438517132,
         "exposure_rate": 0.0,
         "conversion_rate": 0.0028978513492434878,
+        "share_rows_in_duplicated_vectors": 0.24821108251442833,
         "share_f0_above_21.92341": 0.6085804671658087,
         "share_f4_above_10.28054": 0.04666539931367961,
         "share_f9_above_13.19007": 0.14174205792128114,
@@ -1183,6 +1185,7 @@
         "visit_rate": 0.06288282793158194,
         "exposure_rate": 0.027867165655293107,
         "conversion_rate": 0.0014607673517784308,
+        "share_rows_in_duplicated_vectors": 0.10944211513411982,
         "share_f0_above_21.92341": 0.27338367873949315,
         "share_f4_above_10.28054": 0.052536319664351294,
         "share_f9_above_13.19007": 0.31890475226810855,
@@ -1196,6 +1199,7 @@
         "visit_rate": 0.05975540311473673,
         "exposure_rate": 0.0,
         "conversion_rate": 0.0006787000741603984,
+        "share_rows_in_duplicated_vectors": 0.11865001589151393,
         "share_f0_above_21.92341": 0.3033987975421125,
         "share_f4_above_10.28054": 0.03239551329589999,
         "share_f9_above_13.19007": 0.3275042377370484,
@@ -1209,6 +1213,7 @@
         "visit_rate": 0.08583522483283235,
         "exposure_rate": 0.07433607637276124,
         "conversion_rate": 0.0020880985975151975,
+        "share_rows_in_duplicated_vectors": 0.11185583122274123,
         "share_f0_above_21.92341": 0.28935998667916957,
         "share_f4_above_10.28054": 0.038008185299762506,
         "share_f9_above_13.19007": 0.3490244536560713,
@@ -1222,6 +1227,7 @@
         "visit_rate": 0.06686315017591855,
         "exposure_rate": 0.0,
         "conversion_rate": 0.00046183025799036853,
+        "share_rows_in_duplicated_vectors": 0.12201484907669202,
         "share_f0_above_21.92341": 0.3741318648776326,
         "share_f4_above_10.28054": 0.030420864856480077,
         "share_f9_above_13.19007": 0.3171363703667144,
@@ -1235,6 +1241,7 @@
         "visit_rate": 0.06788040077899876,
         "exposure_rate": 0.035275738731884804,
         "conversion_rate": 0.0012586763483405153,
+        "share_rows_in_duplicated_vectors": 0.1511953753557927,
         "share_f0_above_21.92341": 0.4134651443096177,
         "share_f4_above_10.28054": 0.02944206025392853,
         "share_f9_above_13.19007": 0.2732355766265124,
@@ -1248,6 +1255,7 @@
         "visit_rate": 0.0004817206540985314,
         "exposure_rate": 0.0,
         "conversion_rate": 2.603895427559629e-05,
+        "share_rows_in_duplicated_vectors": 0.27929382356004584,
         "share_f0_above_21.92341": 0.6008228309551088,
         "share_f4_above_10.28054": 0.008501718570982189,
         "share_f9_above_13.19007": 0.06136079575044266,
@@ -1261,6 +1269,7 @@
         "visit_rate": 0.00018010754993696236,
         "exposure_rate": 0.0037050695987032255,
         "conversion_rate": 8.576549996998207e-06,
+        "share_rows_in_duplicated_vectors": 0.157928591644725,
         "share_f0_above_21.92341": 0.3463125123287906,
         "share_f4_above_10.28054": 0.03291679888847912,
         "share_f9_above_13.19007": 0.06446992632743552,
@@ -1274,6 +1283,7 @@
         "visit_rate": 4.860267314702309e-05,
         "exposure_rate": 0.0,
         "conversion_rate": 0.0,
+        "share_rows_in_duplicated_vectors": 0.15912515188335358,
         "share_f0_above_21.92341": 0.3391980558930741,
         "share_f4_above_10.28054": 0.033876063183475094,
         "share_f9_above_13.19007": 0.06600243013365735,
@@ -1287,6 +1297,7 @@
         "visit_rate": 0.00012856091570837065,
         "exposure_rate": 0.00043444723239380426,
         "conversion_rate": 3.9898215219839166e-05,
+        "share_rows_in_duplicated_vectors": 0.2615992977914121,
         "share_f0_above_21.92341": 0.675175330490216,
         "share_f4_above_10.28054": 0.06842100596699974,
         "share_f9_above_13.19007": 0.047962087829271104,
@@ -1300,6 +1311,7 @@
         "visit_rate": 0.04646332130753252,
         "exposure_rate": 0.0,
         "conversion_rate": 0.0008636711490106045,
+        "share_rows_in_duplicated_vectors": 0.13951568820378266,
         "share_f0_above_21.92341": 0.31050071061550233,
         "share_f4_above_10.28054": 0.05209358259538647,
         "share_f9_above_13.19007": 0.2681644254946977,
@@ -1313,6 +1325,7 @@
         "visit_rate": 0.07834680909299384,
         "exposure_rate": 0.05242230786870936,
         "conversion_rate": 0.002446103125932392,
+        "share_rows_in_duplicated_vectors": 0.10097696175251453,
         "share_f0_above_21.92341": 0.2011352680233662,
         "share_f4_above_10.28054": 0.05392029945036655,
         "share_f9_above_13.19007": 0.3422201838029506,
@@ -1321,6 +1334,15 @@
       }
     ],
     "first_control_row": 5571799,
+    "duplicated_vectors_by_blocks_spanned": {
+      "1": 426309,
+      "2": 681155,
+      "3": 71276,
+      "4": 6250,
+      "5": 439,
+      "6": 24,
+      "7": 2
+    },
     "first_6772_rows": {
       "all_treated": true,
       "distinct_float64_vectors": 6766,

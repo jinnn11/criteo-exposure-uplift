@@ -137,6 +137,17 @@ def part_row_order(cfg) -> dict:
     starts, ends = A.arm_runs(t)
     thr = cfg["audit"]["precheck_thresholds"]
     xs = {f: load_f64(f) for f in thr}
+    size, inv = A.group_sizes(d["fv_key"])
+    flagged = size > 1
+    # Does a duplicated feature vector stay inside one block, or span several?
+    run_of_row = np.repeat(np.arange(starts.size), ends - starts)
+    dup_rows = np.flatnonzero(flagged)
+    g, r = inv[dup_rows], run_of_row[dup_rows]
+    order = np.lexsort((r, g))
+    g, r = g[order], r[order]
+    first = np.r_[True, g[1:] != g[:-1]]
+    new_run = first | (r != np.r_[-1, r[:-1]])
+    runs_per_group = np.add.reduceat(new_run.astype(np.int64), np.flatnonzero(first))
     runs = []
     for s, e in zip(starts, ends, strict=True):
         rec = {
@@ -146,6 +157,7 @@ def part_row_order(cfg) -> dict:
             "visit_rate": float(d["visit"][s:e].mean()),
             "exposure_rate": float(d["exposure"][s:e].mean()),
             "conversion_rate": float(d["conversion"][s:e].mean()),
+            "share_rows_in_duplicated_vectors": float(flagged[s:e].mean()),
         }
         for f, v in thr.items():
             rec[f"share_{f}_above_{v}"] = float((xs[f][s:e] > v).mean())
@@ -159,6 +171,9 @@ def part_row_order(cfg) -> dict:
         "treatment_switches": len(runs) - 1,
         "runs": runs,
         "first_control_row": int(starts[1]) if len(starts) > 1 else None,
+        "duplicated_vectors_by_blocks_spanned": {
+            str(k): int((runs_per_group == k).sum()) for k in np.unique(runs_per_group)
+        },
         "first_6772_rows": {
             "all_treated": bool(t[:head].all()),
             "distinct_float64_vectors": int(np.unique(d["fv_key"][:head]).size),
