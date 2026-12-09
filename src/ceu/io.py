@@ -45,6 +45,7 @@ def write_json(obj: Any, dest: str | os.PathLike) -> None:
     fd, tmp = tempfile.mkstemp(dir=dest.parent, prefix=dest.name, suffix=".tmp")
     with os.fdopen(fd, "w") as fh:
         fh.write(text + "\n")
+    os.chmod(tmp, 0o644)  # mkstemp creates 0600 files
     os.replace(tmp, dest)
 
 

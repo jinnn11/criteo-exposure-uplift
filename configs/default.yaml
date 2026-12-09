@@ -64,13 +64,13 @@ audit:
     f7: 4.83382
   balance_bins: 10
   c2st:
+    # Same LightGBM settings as the project's default models; early stopping on an
+    # inner 10% split of each training fold (grouped by fv_key, like the folds).
     folds: 5
-    # The arm signal is tiny, so a faster learning rate keeps the 5-fold run inside the
-    # time budget; early stopping on an inner 10% split of each training fold.
-    learning_rate: 0.1
+    learning_rate: 0.05
     num_leaves: 63
     min_data_in_leaf: 200
-    max_rounds: 1000
+    max_rounds: 2000
     early_stopping_rounds: 50
     inner_val_share: 0.10
   s1_bootstrap_reps: 2000
