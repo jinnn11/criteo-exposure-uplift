@@ -1,0 +1,77 @@
+# Single source of truth for seeds, paths, split shares, budgets, model settings
+# and bootstrap sizes. Paths are relative to the repository root.
+
+seed: 20261209
+threads: 5            # cap for LightGBM num_threads, BLAS/OpenMP and pyarrow
+
+data:
+  raw_url: https://huggingface.co/datasets/criteo/criteo-uplift/resolve/main/criteo-research-uplift-v2.1.csv.gz
+  raw_file: data/raw/criteo-research-uplift-v2.1.csv.gz
+  raw_sha256: 2716e1bf0fd157a93b5bf86924d9088419dfbac2022c6cd90030220634f616dc
+  raw_bytes: 311422618
+  parquet: data/interim/criteo.parquet              # float32 features, int8 flags, uint64 fv_key, int32 row_id
+  features_f64: data/interim/features_f64.parquet   # exact float64 features, same row order (audit only)
+  csv_block_bytes: 67108864                          # 64 MiB streaming blocks
+  fv_hash_seed: 0                                    # seed of the uint64 feature-vector key
+
+split:
+  salt: 20261209
+  eval_share: 0.30
+  val_share_of_train: 0.20
+
+lightgbm:
+  default:
+    objective: binary
+    learning_rate: 0.05
+    num_leaves: 63
+    min_data_in_leaf: 200
+    max_rounds: 2000
+    early_stopping_rounds: 50
+  propensity_nv:
+    objective: binary
+    learning_rate: 0.05
+    num_leaves: 15
+    min_data_in_leaf: 50000
+    max_rounds: 2000
+    early_stopping_rounds: 50
+
+propensity_clip: [0.75, 0.95]
+
+budgets:
+  user_fractions: [0.01, 0.02, 0.05, 0.10, 0.20, 0.50]
+  primary_user_fraction: 0.10
+  exposure_fractions: [0.01, 0.02, 0.05, 0.10, 0.20, 0.50]
+  primary_exposure_fraction: 0.10
+
+tau_floor_percentiles: [0.1, 1.0, 5.0]
+lambda_grid: [0.01, 0.03, 0.1]
+r_grid: [1, 2, 5, 10, 20]
+r_headline: [1, 5, 20]
+
+bootstrap:
+  headline_reps: 2000
+  robustness_reps: 500
+  chunk_reps: 25
+
+audit:
+  # Section 3.6 pre-check thresholds, used verbatim so the re-measured shares are
+  # comparable with the public count queries.
+  precheck_thresholds:
+    f0: 21.92341
+    f4: 10.28054
+    f9: 13.19007
+    f6: -2.41110
+    f7: 4.83382
+  balance_bins: 10
+  c2st:
+    folds: 5
+    # The arm signal is tiny, so a faster learning rate keeps the 5-fold run inside the
+    # time budget; early stopping on an inner 10% split of each training fold.
+    learning_rate: 0.1
+    num_leaves: 63
+    min_data_in_leaf: 200
+    max_rounds: 1000
+    early_stopping_rounds: 50
+    inner_val_share: 0.10
+  s1_bootstrap_reps: 2000
+  straddle_split_eval_share: 0.30

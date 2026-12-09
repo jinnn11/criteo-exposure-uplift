@@ -1,0 +1,27 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install uv
+        run: pipx install uv==0.13.0
+      - name: Install the locked dependencies
+        run: uv sync --frozen
+      - name: Lint
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+      - name: Tests on synthetic data (the slow tests need the 311 MB download)
+        run: uv run pytest -q -m "not slow"
+        env:
+          OMP_NUM_THREADS: "2"
