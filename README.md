@@ -2,7 +2,7 @@
 # Who actually sees the ad? Exposure-aware uplift targeting and a randomization audit on Criteo's 14M-user ad experiment
 <!-- END GENERATED: title -->
 
-**Status: in progress.** A draft of the results is in [`RESULTS.md`](RESULTS.md), generated from `results/*.json` by `scripts/make_report.py`; the robustness checks and figures are still to come. No result or dataset number in this file or in the reports is typed by hand: each sits in a generated section that `scripts/make_report.py` writes from `results/*.json`.
+**Status: in progress.** A draft of the results is in [`RESULTS.md`](RESULTS.md), generated from `results/*.json` by `scripts/make_report.py`; the robustness checks and figures are still to come. No result number in this file or in the reports, and no dataset number in this file, is typed by hand: each sits in a generated section that `scripts/make_report.py` writes from `results/*.json`.
 
 ## What this project asks
 
