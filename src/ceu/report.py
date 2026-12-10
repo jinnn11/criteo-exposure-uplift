@@ -221,12 +221,12 @@ def _ci(ci: list[float], d: int = 1) -> str:
 
 
 def _share(v: float) -> str:
-    """A footprint share as a whole percent (it can be negative or above 100%)."""
-    return f"{100 * v:.0f}%"
+    """A footprint share in percent with one decimal (it can be negative or above 100%)."""
+    return f"{100 * v:.1f}%"
 
 
 def _share_ci(ci: list[float]) -> str:
-    return f"[{100 * ci[0]:.0f}, {100 * ci[1]:.0f}]"
+    return f"[{100 * ci[0]:.1f}, {100 * ci[1]:.1f}]"
 
 
 MODEL_WORDS = {"lgb": "LightGBM", "logit": "logistic"}

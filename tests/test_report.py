@@ -196,7 +196,7 @@ def test_result0_table_shows_every_footprint_share_version():
     assert table.count("**") == 2  # exactly one cell, the quote, in bold
     v = audit["effects"]["F"]["versions"]
     q = audit["effects"]["F"]["quoted"]["version"]
-    assert f"**{100 * v[q]['point']:.0f}% [" in table
+    assert f"**{100 * v[q]['point']:.1f}% [" in table  # shares carry one decimal
 
 
 def test_not_robust_h2_reading_omits_the_null_readings_bound():

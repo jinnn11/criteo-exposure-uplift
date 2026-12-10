@@ -213,10 +213,12 @@ def render_summary(t: Tracer) -> str:
         "depends_on_r": "gives a gain whose sign depends on the withheld sampling rate",
         "not_robust": "shows no gain that holds across estimators",
     }[rob]
+    dim = f"headline.json:h1/by_estimator/dim/R_10/{t.get(H1Q + '/R_10/quoted')}/share"
     return (
         "On Criteo's released data, a model that only predicts who will be shown an ad "
         f"reproduces {t.num(H1Q + '/R_10/point', 'pct1')} {t.ci(H1Q + '/R_10', 'pct1n')} of the "
-        f"best uplift model's gain over random targeting at a {_budget(t)} user budget; ranking "
+        f"best uplift model's gain over random targeting at a {_budget(t)} user budget "
+        f"({t.est(dim, 'pct1', 'pct1n')} under the plain difference in means); ranking "
         f"users by incremental visits per paid exposure {h2_words}; and whether the public "
         "covariate-adjusted lift is a correction or an artifact of the publisher's sampling "
         "depends on a sampling rate Criteo did not publish."
@@ -320,12 +322,12 @@ def render_result0(t: Tracer) -> str:
     q30 = t.num([f"{main_base}/{i}/q" for i, _ in sub], "pct0", "max")
     sim_words = (
         f"in the release simulation below (main grid) it was negative in every release that "
-        f"kept at most {q30} of non-visitors ({t.span(r1_keys, 'pct0')}) while the true share "
-        f"was {t.span(true_keys, 'pct0')}"
+        f"kept at most {q30} of non-visitors ({t.span(r1_keys, 'pct1')}) while the true share "
+        f"was {t.span(true_keys, 'pct1')}"
         if all_negative
-        else f"in the release simulation below (main grid) it was {t.span(r1_keys, 'pct0')} in "
+        else f"in the release simulation below (main grid) it was {t.span(r1_keys, 'pct1')} in "
         f"the releases that kept at most {q30} of non-visitors while the true share was "
-        f"{t.span(true_keys, 'pct0')}"
+        f"{t.span(true_keys, 'pct1')}"
     )
     lines += [
         "Covariate adjustment lowers the lift by "
@@ -408,7 +410,7 @@ def _lift_ci(t: Tracer, k: str) -> str:
 
 
 def _f(t: Tracer, key: str) -> str:
-    return f"{t.num(key + '/point', 'pct0')} {t.ci(key, 'pct0n')}"
+    return f"{t.num(key + '/point', 'pct1')} {t.ci(key, 'pct1n')}"
 
 
 H1 = "headline.json:h1"
@@ -456,6 +458,9 @@ def render_h1(t: Tracer) -> str:
 
 
 H2 = "headline.json:h2"
+
+
+R6 = "robustness/r6_split_seed"
 
 
 def render_h2(t: Tracer) -> str:
@@ -525,8 +530,32 @@ def render_h2(t: Tracer) -> str:
         f"AIPW-p̂ ({t.num(f'{H2}/cells/aipw_r1/vpe_itt_star/point', 'dec2')}) and HT-design "
         f"corrected for its odds factor at r = {r[1]} "
         f"({t.num(f'{H2}/cells/htc_r1/vpe_itt_star/point', 'dec2')}) sit close together. "
-        "Which value is right there depends on the sampling rate Criteo withheld (RESULTS.md, "
-        "H2 and R1).",
+        "Plain HT-design weights every user by the non-visitor propensity, which on that set "
+        f"(mean {t.num(R1_SETS + '/itt_star/mean_p_nv_clipped_visitors', 'dec2')} over its "
+        "visitors) lies below the share of users treated "
+        f"({t.num(R1_SETS + '/itt_star/treated_share', 'pct1')}). The correction multiplies "
+        "each user's propensity odds by (1 − μ̂0)/(1 − μ̂1), and since HT-design's sums run "
+        "over visitors only, what counts is that factor averaged over visitors: "
+        f"{t.num(R1_SETS + '/itt_star/r2c_r1_factor_mean_treated_visitors', 'dec2')} over the "
+        "set's treated visitors, against "
+        f"{t.num(R1_SETS + '/tau_star/r2c_r1_factor_mean_treated_visitors', 'dec2')} on τc*'s "
+        f"set and {t.num(R1_SETS + '/all_users/r2c_r1_factor_mean_treated_visitors', 'dec2')} "
+        "over all users. Because it exceeds 1 on τc*'s set too, the correction also lowers its "
+        f"value ({t.num(f'{H2}/cells/ht_r1/vpe_tau_star/point', 'dec2')} to "
+        f"{t.num(f'{H2}/cells/htc_r1/vpe_tau_star/point', 'dec2')}). Which value is right "
+        "depends on the sampling rate Criteo withheld (RESULTS.md, H2 and R1).",
+        "",
+        "G(10%) also moves with the split (R6: the same learners refit on two more split "
+        "seeds, each with its own evaluation set). Under HT-design it is "
+        + " and ".join(t.est(f"{R6}{i}.json:estimates/ht/h2/g10", "sdec2", "sdec2") for i in (1, 2))
+        + ", and under DiM "
+        + " and ".join(
+            t.est(f"{R6}{i}.json:estimates/dim/h2/g10", "sdec2", "sdec2") for i in (1, 2)
+        )
+        + f", against {t.num(f'{H2}/cells/ht_r1/G/point', 'sdec2')} and "
+        f"{t.num(f'{H2}/cells/dim_r1/G/point', 'sdec2')} on the main split. The bootstrap "
+        "intervals hold the fitted models and the split fixed, so they leave this variation "
+        "out.",
         "",
         "Source: `results/headline.json` → `h2`.",
     ]
@@ -736,6 +765,33 @@ def render_reproduce(t: Tracer) -> str:
     return "\n".join(lines)
 
 
+BCI = "bootstrap_ci.json:policies"
+
+
+def render_demo(t: Tracer) -> str:
+    """Why the planner offers four estimators: the rankings whose value depends most on it."""
+    b = t.get(f"{H2}/budget")
+    pols = ("P1", "P3")
+    ht = [f"{BCI}/{p}/per_exposure_budget/ht/{b:g}/vpe/point" for p in pols]
+    alt = [
+        f"{BCI}/{p}/per_exposure_budget/{e}/{b:g}/vpe/point"
+        for p in pols
+        for e in ("dim", "aipw", "htc")
+    ]
+    return (
+        "The planner shows HT-design by default and can switch to DiM, AIPW-p̂ or HT-design "
+        "R2(c); it marks a recommendation as estimator-sensitive when, under another "
+        "estimator, the recommended ranking's 95% interval for incremental visits per 1,000 "
+        "users lies wholly below another ranking's point estimate at the chosen budget. That "
+        "matters most for rankings that pick few, highly "
+        f"reached users: at r = {t.num(f'{H2}/cells/ht_r1/r', 'int')} and a "
+        f"{t.num(f'{H2}/budget', 'pct0')} exposure budget, HT-design puts the baseline and "
+        f"response rankings at {t.num(ht[0], 'dec2')} and {t.num(ht[1], 'dec2')} incremental "
+        "visits per 1,000 paid exposures, while DiM, AIPW-p̂ and R2(c) put them at "
+        f"{t.span(alt, 'dec2')}. Source: `results/bootstrap_ci.json`."
+    )
+
+
 COV = "test_coverage.json"
 
 
@@ -791,6 +847,7 @@ SECTIONS: list[tuple[str, Callable[[Tracer], str]]] = [
     ("method_facts", render_method_facts),
     ("robustness", render_robustness),
     ("reproduce", render_reproduce),
+    ("demo", render_demo),
     ("tests", render_tests),
 ]
 

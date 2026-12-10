@@ -3,7 +3,7 @@
 <!-- END GENERATED: title -->
 
 <!-- BEGIN GENERATED: summary -->
-On Criteo's released data, a model that only predicts who will be shown an ad reproduces 83.9% [81.2, 86.9] of the best uplift model's gain over random targeting at a 10% user budget; ranking users by incremental visits per paid exposure shows no gain that holds across estimators; and whether the public covariate-adjusted lift is a correction or an artifact of the publisher's sampling depends on a sampling rate Criteo did not publish.
+On Criteo's released data, a model that only predicts who will be shown an ad reproduces 83.9% [81.2, 86.9] of the best uplift model's gain over random targeting at a 10% user budget (100.4% [95.8, 105.6] under the plain difference in means); ranking users by incremental visits per paid exposure shows no gain that holds across estimators; and whether the public covariate-adjusted lift is a correction or an artifact of the publisher's sampling depends on a sampling rate Criteo did not publish.
 <!-- END GENERATED: summary -->
 
 Every measured value in this README sits in a generated section that `scripts/make_report.py` writes from `results/*.json`, and `tests/test_readme_numbers.py` checks each one against the results key it came from; the hand-written text holds only names, dates, citations and fixed settings such as the 10% budget. All results are relative comparisons on Criteo's released, subsampled data, not Criteo's real-world incrementality. Full tables with every estimator: [`RESULTS.md`](RESULTS.md). The analysis plan, fixed before any estimate: [`PREREGISTRATION.md`](PREREGISTRATION.md).
@@ -20,9 +20,9 @@ Criteo's released file shows arm imbalance, and several public analyses "correct
 | Estimate, 95% CI | +27.7% [+26.7, +28.6] | +27.1% [+26.1, +28.0] | +18.5% [+17.7, +19.2] |
 | HT-design minus this estimator, points | | +0.66 [+0.46, +0.86] | +9.28 [+8.74, +9.83] |
 
-Covariate adjustment lowers the lift by 8.62 [8.11, 9.15] points from the difference in means. How much of that drop is the sampling footprint of the ad's own effect (the footprint share) depends on how many non-visitors Criteo kept, which it did not publish. With the primary LightGBM propensity the share is 106% [104, 108] for plain HT-design, 93% [91, 95] if 1 in 20 non-visitors was kept (r = 20), 63% [60, 66] if 1 in 5 was kept (r = 5), and -19% [-27, -12] if none was dropped (r = 1), although Criteo says the labels were negatively sampled.
+Covariate adjustment lowers the lift by 8.62 [8.11, 9.15] points from the difference in means. How much of that drop is the sampling footprint of the ad's own effect (the footprint share) depends on how many non-visitors Criteo kept, which it did not publish. With the primary LightGBM propensity the share is 106.3% [104.1, 108.5] for plain HT-design, 93.2% [91.1, 95.4] if 1 in 20 non-visitors was kept (r = 20), 63.1% [59.9, 66.0] if 1 in 5 was kept (r = 5), and -18.8% [-26.6, -11.7] if none was dropped (r = 1), although Criteo says the labels were negatively sampled.
 
-The pre-registered quote is the smallest version among the propensity models that pass the balance check: -26% [-34, -19] (logistic propensity, r = 1), which rule A2.4 reads as "near 0%: the imbalance is real confounding, and the adjusted number is the better guide". That reading does not settle the question. The r = 1 version assumes that no non-visitor was dropped, and in the release simulation below (main grid) it was negative in every release that kept at most 30% of non-visitors (-31% to -4%) while the true share was 116% to 158%. The pre-registration's fallback for real confounding also expects HT-design and AIPW-p̂ to agree, and they differ by 9.28 [8.74, 9.83] points.
+The pre-registered quote is the smallest version among the propensity models that pass the balance check: -26.0% [-34.4, -18.5] (logistic propensity, r = 1), which rule A2.4 reads as "near 0%: the imbalance is real confounding, and the adjusted number is the better guide". That reading does not settle the question. The r = 1 version assumes that no non-visitor was dropped, and in the release simulation below (main grid) it was negative in every release that kept at most 30% of non-visitors (-31.2% to -4.2%) while the true share was 115.6% to 157.5%. The pre-registration's fallback for real confounding also expects HT-design and AIPW-p̂ to agree, and they differ by 9.28 [8.74, 9.83] points.
 
 Bias of each estimator's relative lift, in points, in a simulation of Criteo's documented release pipeline with a known lift: 3 or 8 pooled tests, negative sampling of non-visitors, then re-balancing to the released treated share; calibrated to the released file's rates. Each entry is the range, over the grid's cells in that column, of the mean bias over 3 simulated releases per cell, with nuisance models fitted as on the file. The second calibration gives one feature a design-level imbalance among non-visitors as strong as the file's strongest.
 
@@ -65,7 +65,9 @@ Incremental visits per 1,000 paid exposures when the budget is a share of the ex
 | Ranking by uplift (ITT*) | 553.27 [521.93, 582.91] | 328.32 [289.90, 362.75] | 347.64 [313.88, 378.63] |
 | Difference G(10%) | **-25.64 [-88.19, +46.85]** | **+182.44 [+113.84, +257.66]** | **+14.60 [-43.18, +78.46]** |
 
-Reading under the pre-registered rule (Amendment 1, A3): **not robust**. 9 of the 10 rule cells (HT-design, its R2(c) correction and AIPW-p̂, each at r = 1, 5 and 20, and DiM at r = 1) include 0; DiM at r = 1 is the only cell whose CI excludes 0, and it lies above 0. The HT-design point estimate is negative at every assumed sampling rate, so there is no crossing point. The DiM cell lies above 0 because of ITT*'s set, which is small (0.6% of users) and highly reached (55.4% of its treated users were shown an ad, against 3.6% of all treated evaluation users): on it plain HT-design reads 553.27 incremental visits per 1,000 paid exposures, while DiM (328.32), AIPW-p̂ (347.64) and HT-design corrected for its odds factor at r = 1 (352.31) sit close together. Which value is right there depends on the sampling rate Criteo withheld (RESULTS.md, H2 and R1).
+Reading under the pre-registered rule (Amendment 1, A3): **not robust**. 9 of the 10 rule cells (HT-design, its R2(c) correction and AIPW-p̂, each at r = 1, 5 and 20, and DiM at r = 1) include 0; DiM at r = 1 is the only cell whose CI excludes 0, and it lies above 0. The HT-design point estimate is negative at every assumed sampling rate, so there is no crossing point. The DiM cell lies above 0 because of ITT*'s set, which is small (0.6% of users) and highly reached (55.4% of its treated users were shown an ad, against 3.6% of all treated evaluation users): on it plain HT-design reads 553.27 incremental visits per 1,000 paid exposures, while DiM (328.32), AIPW-p̂ (347.64) and HT-design corrected for its odds factor at r = 1 (352.31) sit close together. Plain HT-design weights every user by the non-visitor propensity, which on that set (mean 0.87 over its visitors) lies below the share of users treated (91.3%). The correction multiplies each user's propensity odds by (1 − μ̂0)/(1 − μ̂1), and since HT-design's sums run over visitors only, what counts is that factor averaged over visitors: 1.53 over the set's treated visitors, against 1.14 on τc*'s set and 1.12 over all users. Because it exceeds 1 on τc*'s set too, the correction also lowers its value (527.63 to 301.46). Which value is right depends on the sampling rate Criteo withheld (RESULTS.md, H2 and R1).
+
+G(10%) also moves with the split (R6: the same learners refit on two more split seeds, each with its own evaluation set). Under HT-design it is -193.53 [-281.44, -118.43] and -26.86 [-95.44, +41.20], and under DiM +18.40 [-68.01, +99.83] and +180.89 [+116.54, +251.32], against -25.64 and +182.44 on the main split. The bootstrap intervals hold the fitted models and the split fixed, so they leave this variation out.
 
 Source: `results/headline.json` → `h2`.
 <!-- END GENERATED: h2 -->
@@ -145,11 +147,12 @@ R1 compares estimators, R2 re-weights non-visitors by an assumed inverse samplin
 | R2 AIPW-p̂, r = 5, 20 | n/a | n/a | n/a | n/a | holds |
 | R3 duplicates dropped | holds | holds | holds | holds | holds |
 | R3 cluster bootstrap | holds | holds | holds | holds | holds |
-| R5 floors 1% and 5%, DR-Wald | n/a | n/a | n/a | n/a | **differs** |
+| R5 floors 1% and 5% (identical sets) | n/a | n/a | n/a | n/a | holds |
+| R5 DR-Wald | n/a | n/a | n/a | n/a | **differs** |
 | R6 split seed 1 | holds | holds | holds | holds | **differs** |
 | R6 split seed 2 | holds | holds | holds | holds | holds |
 | R7 conversions | holds | **differs** | **differs** | **differs** | holds |
-| Holds under every check | no (12 of 13) | no (11 of 13) | no (7 of 10) | no (9 of 10) | no (10 of 15) |
+| Holds under every check | no (12 of 13) | no (11 of 13) | no (7 of 10) | no (9 of 10) | no (11 of 16) |
 
 A check holds when every 95% CI it reports has the same sign class (above 0, includes 0, below 0) as the primary HT-design estimate; for H1 that is the share and the paired difference reach − ITT*, for H2 the gain G. R4 (both reach models) runs through every H1 row.
 
@@ -185,7 +188,13 @@ The timing run of `make all` on a fresh clone has not been recorded yet (`result
 
 ## Demo
 
-A static budget planner in [`docs/`](docs/) shows each policy's value at any budget under per-user, per-exposure or mixed pricing, with the assumed non-visitor sampling rate as an input. It reads only aggregates (`docs/data/curves.json`). To open it locally:
+A static budget planner in [`docs/`](docs/) shows each policy's value at any budget under per-user, per-exposure or mixed pricing, with the assumed non-visitor sampling rate and the estimator as inputs. It reads only aggregates (`docs/data/curves.json`).
+
+<!-- BEGIN GENERATED: demo -->
+The planner shows HT-design by default and can switch to DiM, AIPW-p̂ or HT-design R2(c); it marks a recommendation as estimator-sensitive when, under another estimator, the recommended ranking's 95% interval for incremental visits per 1,000 users lies wholly below another ranking's point estimate at the chosen budget. That matters most for rankings that pick few, highly reached users: at r = 1 and a 10% exposure budget, HT-design puts the baseline and response rankings at 641.72 and 636.20 incremental visits per 1,000 paid exposures, while DiM, AIPW-p̂ and R2(c) put them at 157.07 to 250.62. Source: `results/bootstrap_ci.json`.
+<!-- END GENERATED: demo -->
+
+To open it locally:
 
 ```bash
 python3 -m http.server -d docs 8000   # then open http://localhost:8000

@@ -45,7 +45,7 @@ ROWS = [
     ("ht_lgb_r5", "ht_lgb_r5", "HT-design, r = 5", "design"),
     ("ht_lgb_r1", "ht_lgb_r1", "HT-design, r = 1", "design"),
     (None, "ht_lgb_trueq", "HT-design, true rate", "design"),
-    ("aipw_phat", "aipw_phat", "AIPW, all-rows p", "adjusted"),
+    ("aipw_phat", "aipw_phat", "AIPW, all-rows p̂", "adjusted"),
     ("aipw_085", "aipw_085", "AIPW, p = 0.85", "adjusted"),
     ("lin", "lin", "Lin", "adjusted"),
     ("cupac", "cupac", "CUPAC", "adjusted"),
@@ -55,11 +55,11 @@ POPULATIONS = [("all_rows", "All rows"), ("nonvisitors", "Non-visitors"), ("visi
 
 
 def _pct(v: float) -> str:
-    return f"{100 * v:.0f}%"
+    return f"{100 * v:.1f}%"
 
 
 def _pct_ci(ci) -> str:
-    return f"[{100 * ci[0]:.0f}, {100 * ci[1]:.0f}]"
+    return f"[{100 * ci[0]:.1f}, {100 * ci[1]:.1f}]"
 
 
 def panel_balance(ax, audit: dict) -> None:
@@ -206,9 +206,26 @@ def _share_line(cells: list[dict], what: str) -> str:
     f1 = sim_per_release(cells, "ht_lgb_r1", low)
     ft = sim_per_release(cells, "true", low)
     return (
-        f"Simulated releases with q <= 0.3 ({what}, {len(f1)} releases, values per release): "
+        f"Simulated releases with q ≤ 0.3 ({what}, {len(f1)} releases, values per release): "
         f"F at r = 1 is {_pct(min(f1))} to {_pct(max(f1))} while the true share is "
         f"{_pct(min(ft))} to {_pct(max(ft))}."
+    )
+
+
+PROPENSITY_LABELS = {
+    "lgb": "LightGBM",
+    "logit": "logistic",
+    "sens": "less regularized",
+    "const": "constant",
+}
+
+
+def _version_label(version: str) -> str:
+    """'ht_logit_r1' -> 'logistic propensity, r = 1'; 'ht_lgb' -> 'LightGBM propensity, plain'."""
+    parts = version.split("_")
+    r = next((x[1:] for x in parts[2:] if x.startswith("r")), None)
+    return f"{PROPENSITY_LABELS.get(parts[1], parts[1])} propensity, " + (
+        f"r = {r}" if r else "plain"
     )
 
 
@@ -227,7 +244,7 @@ def note_text(audit: dict, sim: dict) -> str:
     lines = [
         f"Footprint share F of the covariate adjustment (HT-design, LightGBM p_nv): {by_r}.",
         f"Pre-registered quote, the smallest version among propensity models that pass the "
-        f"balance check: {_pct(q['point'])} {_pct_ci(q['ci95'])} ({q['version']}), read as "
+        f"balance check: {_pct(q['point'])} {_pct_ci(q['ci95'])} ({_version_label(q['version'])}), read as "
         f'"{q["reading"].split(":")[0]}" (rule {q["rule"]}).',
         _share_line(_sim_cells(sim, None), "main grid"),
     ]
@@ -535,8 +552,8 @@ def panel_result0(ax, axs, audit: dict, sim: dict) -> None:
         0.0,
         y0 - _pt_to_axes(ax, 25),
         f"Footprint share of the adjustment, pre-registered quote (logistic propensity, "
-        f'r = 1):\n{_ci(q, 100, 0, unit="%")}, read "near 0%" (A2.4); with plain '
-        f"HT-design {_ci(plain, 100, 0, unit='%')}.\nIn simulated releases that kept "
+        f'r = 1):\n{_ci(q, 100, 1, unit="%")}, read "near 0%" (A2.4); plain '
+        f"HT-design {_ci(plain, 100, 1, unit='%')}.\nIn simulated releases that kept "
         f"at most 30% of non-visitors, the r = 1 share is\n{_m(_pct(min(f1)))} to "
         f"{_m(_pct(max(f1)))} while the true share is {_m(_pct(min(ft)))} to "
         f"{_m(_pct(max(ft)))}.",
@@ -791,7 +808,7 @@ def per_exposure_figure() -> None:
     ax.xaxis.set_minor_formatter(plt.NullFormatter())
     ax.set_xlabel("Exposure budget b, % of planned exposures (log scale)")
     ax.set_ylabel("G(b) = VPE(τc*) − VPE(ITT*), incremental\nvisits per 1,000 paid exposures")
-    ax.set_title("(a) Per-exposure ranking minus ITT ranking", loc="left")
+    ax.set_title("(a) Per-exposure ranking minus ITT* ranking", loc="left")
     ax.legend(
         fontsize=7.2,
         loc="lower right",

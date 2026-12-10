@@ -25,6 +25,7 @@ CONCLUSIONS = {
     "h2_G10": "H2, G(10%)",
 }
 DIFF = "paired_difference_reach_minus_itt"
+WORDS = {2: "two", 3: "three", 4: "four", 5: "five"}
 
 
 def _ppci(s: dict) -> str:
@@ -103,19 +104,50 @@ def render_robustness(res: dict, n: int) -> str:
         "",
     ]
     comp = r1["set_composition"]
-    a, b = comp["itt_star"], comp["all_users"]
-    odds = lambda c: (1 - c["visit_rate_treated"]) / (1 - c["visit_rate_control"])  # noqa: E731
+    a, c, b = comp["itt_star"], comp["tau_star"], comp["all_users"]
+    odds = lambda x: x["visit_rate_odds_factor_1mv1_over_1mv0"]  # noqa: E731
+    itt = lambda x, k: f"{x[k]:.2f}"  # noqa: E731
+    fac = lambda x: (  # noqa: E731
+        f"{x['r2c_r1_factor_mean_treated_visitors']:.2f} and "
+        f"{x['r2c_r1_factor_mean_control_visitors']:.2f}"
+    )
+    h2 = res["headline.json"]["h2"]["cells"]
     out += [
         f"ITT*'s set at b = 10% holds {a['users']:,} users. Its released visit rates are "
         f"{100 * a['visit_rate_treated']:.1f}% (treated) and {100 * a['visit_rate_control']:.1f}% "
         f"(control), against {100 * b['visit_rate_treated']:.1f}% and "
         f"{100 * b['visit_rate_control']:.1f}% over all evaluation users; "
+        f"{100 * a['treated_share']:.1f}% of its users, "
         f"{100 * a['treated_share_among_visitors']:.1f}% of its visitors and "
-        f"{100 * a['treated_share_among_nonvisitors']:.1f}% of its non-visitors are treated. The "
-        f"factor (1 − v1)/(1 − v0) that separates the non-visitor propensity from the assignment "
-        f"propensity is {odds(a):.2f} there and {odds(b):.2f} over all users, which is why plain "
-        "HT-design stands apart from DiM, AIPW-p̂ and R2(c) on that set (the H2 section above). "
-        "Source: `results/robustness/r1_estimators.json` → `set_composition`.",
+        f"{100 * a['treated_share_among_nonvisitors']:.1f}% of its non-visitors are treated. "
+        "Among a set's non-visitors the odds of being treated are the set's odds times "
+        f"(1 − v1)/(1 − v0): {odds(a):.2f} on ITT*'s set, {odds(c):.2f} on τc*'s "
+        f"({c['users']:,} users) and {odds(b):.2f} over all users. Plain HT-design weights "
+        "every user by the non-visitor propensity (on ITT*'s set its clipped mean is "
+        f"{a['mean_p_nv_clipped_visitors']:.2f} over visitors), below that set's treated share, "
+        f"so there it reads {itt(a, 'ht_itt_per_1000_users')} incremental visits per 1,000 users "
+        f"against DiM's {itt(a, 'dim_itt_per_1000_users')}; on τc*'s set "
+        f"({itt(c, 'ht_itt_per_1000_users')} against {itt(c, 'dim_itt_per_1000_users')}) and "
+        f"over all users ({itt(b, 'ht_itt_per_1000_users')} against "
+        f"{itt(b, 'dim_itt_per_1000_users')}) the two agree.",
+        "",
+        "The set-level factor does not explain R2(c), which moves τc*'s value per paid exposure "
+        f"from {h2['ht_r1']['vpe_tau_star']['point']:.2f} to "
+        f"{h2['htc_r1']['vpe_tau_star']['point']:.2f} (the H2 section above) although the "
+        f"factor is {odds(c):.2f} on that set. R2(c) at r = 1 multiplies each user's propensity "
+        "odds by (1 − μ̂0)/(1 − μ̂1), and HT-design's sums run over visitors only, so what moves "
+        "it is that factor averaged over a set's visitors (a post-hoc, report-only diagnostic). "
+        f"Over treated and control visitors it is {fac(a)} on ITT*'s set, {fac(c)} on τc*'s set "
+        f"and {fac(b)} over all users (over non-visitors: "
+        f"{a['r2c_r1_factor_mean_nonvisitors']:.2f}, {c['r2c_r1_factor_mean_nonvisitors']:.2f} "
+        f"and {b['r2c_r1_factor_mean_nonvisitors']:.2f}). It exceeds 1 over visitors on every "
+        "set, since visitors sit where μ̂1 exceeds μ̂0 most, and because the ITT is a small "
+        "difference of two weighted visit totals, a factor this size moves it far: R2(c) reads "
+        f"{itt(a, 'ht_r2c_r1_itt_per_1000_users')} incremental visits per 1,000 users on ITT*'s "
+        f"set (near DiM), {itt(c, 'ht_r2c_r1_itt_per_1000_users')} on τc*'s set and "
+        f"{itt(b, 'ht_r2c_r1_itt_per_1000_users')} over all users. Its drop on τc*'s set is "
+        "therefore not specific to that set. Source: `results/robustness/r1_estimators.json` → "
+        "`set_composition`.",
         "",
     ]
 
@@ -166,6 +198,32 @@ def render_robustness(res: dict, n: int) -> str:
             f"| {_dci(g['aipw'])} |"
         )
     out += ["", _caption("as named per column", "1", n, "sets planned with ê"), ""]
+    diag = res.get("validation.json", {}).get("diagnostics", {})
+    floors = diag.get("p9_floors", {})
+    if floors and diag.get("p9_floors_select_identical_sets_at_every_exposure_budget"):
+        largest = max(floors.values(), key=lambda f: f["floor"])
+        last = max(f["last_position_of_users_below_the_largest_floor"] for f in floors.values())
+        budgets = largest["budgeted_users_by_exposure_budget"]
+        smallest = min(budgets, key=float)
+        all_pos = largest["itt_star_positive_among_them"] == largest["users_below_floor"]
+        out += [
+            f"The {WORDS.get(len(floors), len(floors))} floors of the ratio give identical rows "
+            "because they select "
+            "identical sets at every exposure budget: "
+            + (
+                f"all {largest['users_below_floor']:,} users whose ê is below the largest floor "
+                "have a positive ITT* score, so "
+                if all_pos
+                else ""
+            )
+            + f"each ordering places them within its first {last:,} users and the orderings "
+            "are the same after that position, while the smallest budgeted set "
+            f"({100 * float(smallest):g}% of planned exposures) already holds "
+            f"{budgets[smallest]:,} users. The floor check is therefore uninformative here, and "
+            "DR-Wald is the only other per-exposure learner that tests H2. Source: "
+            "`results/validation.json` → `diagnostics` → `p9_floors`.",
+            "",
+        ]
 
     seeds = [res[rob + f"r6_split_seed{i}.json"] for i in (1, 2)]
     out += [
