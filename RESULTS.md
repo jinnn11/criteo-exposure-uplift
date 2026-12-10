@@ -430,7 +430,7 @@ ITT*'s set at b = 10% holds 26,913 users. Its released visit rates are 52.9% (tr
 
 *Estimator: as named per row; R2(c) not applied; r = 1; N = 3,354,382 evaluation users left after dropping duplicates; policies selected on the validation fold; budgets and cut points recomputed on the users left; 500 replicates*
 
-**R5: per-exposure learners** (2,000 headline replicates).
+**R5: per-exposure learners** (the headline draw, 2,000 replicates).
 
 | Per-exposure learner | VPE(10%), HT-design | G(10%), HT-design | G(10%), DiM | G(10%), AIPW-p̂ |
 |---|---|---|---|---|

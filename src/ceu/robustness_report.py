@@ -76,7 +76,8 @@ def render_robustness(res: dict, n: int) -> str:
 
     r1 = res[rob + "r1_estimators.json"]
     out += [
-        "**R1: estimators.** The first 500 replicates of the headline draw, so the intervals "
+        f"**R1: estimators.** The first {r1['replicates']} replicates of the headline draw, so "
+        "the intervals "
         "are paired with the headline's.",
         "",
         "| Estimator | R(10%), ê⁻ | Reach ê⁻ − ITT*, V(10%) | G(10%) per 1,000 paid exposures "
@@ -152,7 +153,7 @@ def render_robustness(res: dict, n: int) -> str:
 
     r5 = res[rob + "r5_tau_learners.json"]
     out += [
-        "**R5: per-exposure learners** (2,000 headline replicates).",
+        f"**R5: per-exposure learners** (the headline draw, {r5['replicates']:,} replicates).",
         "",
         "| Per-exposure learner | VPE(10%), HT-design | G(10%), HT-design | G(10%), DiM "
         "| G(10%), AIPW-p̂ |",
