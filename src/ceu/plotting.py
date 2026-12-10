@@ -50,13 +50,14 @@ def style() -> None:
     )
 
 
-def save(fig, name: str, check: bool = True) -> None:
-    """PNG at 300 dpi and PDF in figures/, after printing any overlapping text."""
+def save(fig, name: str, check: bool = True, dpi: int = 300) -> None:
+    """PNG (300 dpi unless told otherwise) and PDF in figures/, after printing any
+    overlapping text."""
     if check:
         for a, b in text_overlaps(fig):
             print(f"[{name}] text overlap: {a!r} / {b!r}")
     FIGURES.mkdir(exist_ok=True)
-    fig.savefig(FIGURES / f"{name}.png", dpi=300)
+    fig.savefig(FIGURES / f"{name}.png", dpi=dpi)
     fig.savefig(FIGURES / f"{name}.pdf")
     plt.close(fig)
 

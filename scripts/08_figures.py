@@ -1,7 +1,8 @@
 #!/usr/bin/env python
-"""Figures from results/*.json. Today: the draft Result 0 audit figure (figures/audit.png).
+"""Figures from results/*.json: the Result 0 audit figure (figures/audit.png), Figure 1
+(figures/overview.png), reach_share, per_exposure and the thumbnail.
 
-Panels: (a) per-feature balance z on all rows, non-visitors and visitors; (b) the
+The audit figure's panels: (a) per-feature balance z on all rows, non-visitors and visitors; (b) the
 footprint test; (c) the released file's relative visit lift under every estimator;
 (d) the same estimators' bias against the known lift on simulated releases (main grid);
 (e) the same for the second calibration, when it has run. Panels (c) to (e) share their
@@ -297,7 +298,6 @@ def audit_figure() -> None:
 # Figure 1 (overview), reach_share, per_exposure and the thumbnail
 # ---------------------------------------------------------------------------
 NOTE = "#a1221b"  # dark red, used only for the result notes
-BOX_FACE = "#f1f4f8"
 HAT_ITT = r"$\widehat{\mathrm{ITT}}{}^*$"
 # policy id -> (label, colour, line style); a policy keeps its colour in every figure
 POLICY = {
@@ -308,25 +308,10 @@ POLICY = {
     "P0": ("Random", INK, (0, (3, 2))),
 }
 TAU = (r"$\tau_c^*$ (per-exposure ratio)", CATEGORICAL[4])
-FOREST = [
-    ("dim", "Difference in means", "dim"),
-    ("ht_lgb", "HT-design (primary)", "design"),
-    ("ht_lgb_r1", "HT-design, r = 1", "design"),
-    ("aipw_phat", r"AIPW, all-rows $\hat p$", "adjusted"),
-    ("aipw_085", "AIPW, p = 0.85", "adjusted"),
-    ("lin", "Lin", "adjusted"),
-    ("cupac", "CUPAC", "adjusted"),
-    ("poststrat", "Post-stratified", "adjusted"),
-]
 
 
 def _load(name: str) -> dict:
     return read_json(RESULTS / name)
-
-
-def _m(s: str) -> str:
-    """Typographic minus signs in a formatted number."""
-    return s.replace("-", "\u2212")
 
 
 def _ci(s: dict, scale: float = 1.0, nd: int = 1, sign: bool = False, unit: str = "") -> str:
@@ -337,232 +322,254 @@ def _ci(s: dict, scale: float = 1.0, nd: int = 1, sign: bool = False, unit: str 
     return f"{point}{unit} [{rng}]"
 
 
-def _pt_to_axes(ax, pts: float) -> float:
-    """A vertical length in points as a fraction of the axes height."""
-    return pts / (ax.get_position().height * ax.figure.get_figheight() * 72)
+# Figure 1 is drawn 7.5 inches wide with text of at least 10 points, so that it stays legible
+# when the README scales it to the page width (about 880 pixels on GitHub, so 10 points is
+# about 16 pixels). Positions below are in inches from the figure's bottom-left corner.
+OV_W = 7.5
+OV_FONT = 10
+OV_TITLE = 11
+OV_DPI = 250
+OV_LINE = OV_FONT * 1.3 / 72  # one line of 10-point text, in inches
+# Schematic colours (one meaning each): process steps blue, the released data grey.
+STEP_EDGE, STEP_FACE = "#3B6FB6", "#EFF3F9"
+DATA_EDGE, DATA_FACE = "#6B7280", "#F3F4F5"
+# Forest rows of panel (b): (key in audit.json effects.estimates and pipeline_sim.json,
+# label, estimator family, direct label?). Only the three headline estimators get a value.
+OV_FOREST = [
+    ("dim", "DiM", "dim", True),
+    ("ht_lgb", "HT-design", "design", True),
+    ("ht_lgb_r1", "HT-design, r = 1", "design", False),
+    ("aipw_phat", r"AIPW-$\hat{p}$", "adjusted", True),
+    ("aipw_085", "AIPW, p = 0.85", "adjusted", False),
+    ("lin", "Lin", "adjusted", False),
+    ("cupac", "CUPAC", "adjusted", False),
+    ("poststrat", "Post-stratified", "adjusted", False),
+]
 
 
-def _stage(ax, x, y, w, h, head, body, dashed=False) -> None:
+def _ov_axes(fig, x: float, y: float, w: float, h: float, **kw):
+    """Axes w by h inches whose bottom-left corner is (x, y) inches."""
+    W, H = fig.get_size_inches()
+    return fig.add_axes([x / W, y / H, w / W, h / H], **kw)
+
+
+def _ov_text(fig, x: float, y: float, s: str, **kw):
+    """Text at (x, y) inches; top-left aligned unless told otherwise."""
+    W, H = fig.get_size_inches()
+    kw = {"ha": "left", "va": "top", "fontsize": OV_FONT, **kw}
+    return fig.text(x / W, y / H, s, **kw)
+
+
+def _box(ax, x, y_top, w, head, body, kind="step") -> float:
+    """A rounded stage box in an inch-scaled axes, top edge at y_top; returns its bottom."""
     from matplotlib.patches import FancyBboxPatch
 
+    pad = 0.07
+    h = (1 + len(body)) * OV_LINE + 2 * pad
+    edge, face = (DATA_EDGE, DATA_FACE) if kind == "data" else (STEP_EDGE, STEP_FACE)
     ax.add_patch(
         FancyBboxPatch(
-            (x, y),
+            (x, y_top - h),
             w,
             h,
-            boxstyle="round,pad=0,rounding_size=0.012",
-            facecolor=BOX_FACE,
-            edgecolor=MUTED,
-            lw=0.9,
-            ls=(0, (3, 2)) if dashed else "-",
-            transform=ax.transAxes,
+            boxstyle="round,pad=0,rounding_size=0.05",
+            facecolor=face,
+            edgecolor=edge,
+            lw=1.0,
+            ls=(0, (4, 2.5)) if kind == "dashed" else "-",
             clip_on=False,
         )
     )
-    top = y + h - _pt_to_axes(ax, 5)
+    ax.text(x + w / 2, y_top - pad, head, ha="center", va="top", fontsize=OV_FONT, weight="bold")
     ax.text(
         x + w / 2,
-        top,
-        head,
+        y_top - pad - OV_LINE,
+        "\n".join(body),
         ha="center",
         va="top",
-        fontsize=8.3,
-        weight="bold",
-        transform=ax.transAxes,
-    )
-    ax.text(
-        x + w / 2,
-        top - _pt_to_axes(ax, 13),
-        body,
-        ha="center",
-        va="top",
-        fontsize=7.9,
-        transform=ax.transAxes,
+        fontsize=OV_FONT,
         linespacing=1.3,
     )
+    return y_top - h
 
 
-def _arrow(ax, x0, y0, x1, y1) -> None:
+def _ov_arrow(ax, x0, y0, x1, y1) -> None:
     ax.annotate(
         "",
         xy=(x1, y1),
         xytext=(x0, y0),
-        xycoords="axes fraction",
         arrowprops={
             "arrowstyle": "-|>",
-            "color": MUTED,
+            "color": INK,
             "lw": 1.0,
             "shrinkA": 0,
             "shrinkB": 0,
-            "mutation_scale": 10,
+            "mutation_scale": 11,
         },
     )
 
 
-def panel_schematic(ax, contract: dict) -> None:
+def ov_schematic(fig, x: float, y: float, w: float, h: float, contract: dict) -> None:
+    """(a): the tests, the auctions, the privacy step and the released file, then the
+    reach x per-exposure decomposition. The axes is scaled in inches."""
     c = contract["counts"]
-    exp_rate = 100 * c["exposed"] / c["treated"]
+    ax = _ov_axes(fig, x, y, w, h)
     ax.set_axis_off()
-    ax.set_xlim(0, 1)
-    ax.set_ylim(0, 1)
-    ax.set_title("(a) Design and release", loc="left")
-    h = 0.25
-    y1, y2 = 0.70, 0.36
-    w = 0.30
-    xs = [0.0, 0.35, 0.70]
-    _stage(ax, xs[0], y1, w, h, "Advertiser tests", "users randomized\nto ads or no ads")
-    _stage(
+    ax.set_xlim(0, w)
+    ax.set_ylim(0, h)
+    gap = 0.24
+    bw = (w - gap) / 2
+    top = h
+    b1 = _box(
         ax,
-        xs[1],
-        y1,
-        w,
-        h,
+        0,
+        top,
+        bw,
+        "Advertiser tests",
+        ["users randomized", "to ads or no ads;", "visits counted", "over 2 weeks"],
+    )
+    b2 = _box(
+        ax,
+        bw + gap,
+        top,
+        bw,
         "Ad auctions",
-        f"{exp_rate:.1f}% of treated users\nshown an ad;\ncontrols never",
+        [
+            f"{100 * c['exposed'] / c['treated']:.1f}% of treated",
+            "users shown an ad;",
+            "controls never",
+        ],
     )
-    _stage(ax, xs[2], y1, w, h, "Outcome window", "visits counted\nover 2 weeks")
-    _stage(
+    row2 = min(b1, b2) - 0.3
+    b3 = _box(
         ax,
-        0.60,
-        y2,
-        0.40,
-        h,
+        bw + gap,
+        row2,
+        bw,
         "Privacy step",
-        "non-visitors subsampled (share\nkept unknown); each test\nre-balanced to 85% treated",
-        dashed=True,
+        ["non-visitors kept", "at an unknown rate;", "tests re-balanced", "to 85% treated"],
+        kind="dashed",
     )
-    _stage(
+    b4 = _box(
         ax,
-        0.0,
-        y2,
-        0.55,
-        h,
-        "Released file (Criteo Uplift v2.1)",
-        f"{c['rows'] / 1e6:.2f}M users with treatment, exposure,\n"
-        "visit, conversion and 12 features",
+        0,
+        row2,
+        bw,
+        "Released file",
+        [
+            f"{c['rows'] / 1e6:.2f}M users with",
+            "treatment, exposure,",
+            "visit, conversion",
+            "and 12 features",
+        ],
+        kind="data",
     )
-    for a in range(2):
-        _arrow(ax, xs[a] + w, y1 + h / 2, xs[a + 1], y1 + h / 2)
-    _arrow(ax, xs[2] + w / 2, y1, xs[2] + w / 2, y2 + h)
-    _arrow(ax, 0.60, y2 + h / 2, 0.55, y2 + h / 2)
-    ye = 0.215
-    for x, t in (
-        (0.15, r"$\mathrm{ITT}(x)$"),
-        (0.325, "="),
-        (0.50, r"$e(x)$"),
-        (0.665, r"$\times$"),
-        (0.83, r"$\tau_c(x)$"),
-    ):
-        ax.text(x, ye, t, fontsize=15, ha="center", va="center", transform=ax.transAxes)
-    for x, t in (
-        (0.15, "incremental visits\nper targeted user"),
-        (0.50, "reach: chance of\nbeing shown an ad"),
-        (0.83, "incremental visits\nper exposed user"),
-    ):
-        ax.text(
-            x,
-            ye - _pt_to_axes(ax, 13),
-            t,
-            fontsize=7.9,
-            ha="center",
-            va="top",
-            color=MUTED,
-            transform=ax.transAxes,
-            linespacing=1.25,
-        )
+    ymid1 = top - (top - max(b1, b2)) / 2
+    _ov_arrow(ax, bw, ymid1, bw + gap, ymid1)
+    _ov_arrow(ax, bw + gap + bw / 2, b2, bw + gap + bw / 2, row2)
+    ymid2 = row2 - (row2 - max(b3, b4)) / 2
+    _ov_arrow(ax, bw + gap, ymid2, bw, ymid2)
+    ye = min(b3, b4) - 0.2
     ax.text(
-        0.0,
-        -0.02,
-        "The product holds because controls never see an ad and the ad acts only through exposure.",
-        fontsize=7.6,
-        color=MUTED,
-        transform=ax.transAxes,
+        0,
+        ye,
+        r"$\mathrm{ITT}(x) \;=\; e(x) \;\times\; \tau_c(x)$",
+        fontsize=13,
+        ha="left",
         va="top",
     )
+    gloss = [
+        r"$\mathrm{ITT}$: incremental visits per targeted user",
+        r"$e$: reach, the chance of being shown an ad",
+        r"$\tau_c$: incremental visits per exposed user",
+    ]
+    ax.text(
+        0,
+        ye - 0.36,
+        "\n".join(gloss),
+        fontsize=OV_FONT,
+        ha="left",
+        va="top",
+        color=MUTED,
+        linespacing=1.35,
+    )
 
 
-def _sim_marks(axs, sim: dict) -> None:
-    for i, (k, _lab, fam) in enumerate(FOREST):
+def _ov_sim_marks(axs, sim: dict) -> None:
+    for i, (k, _lab, fam, _) in enumerate(OV_FOREST):
         col = ESTIMATOR_FAMILY[fam]
-        for variant, mk, off in ((None, "o", -0.16), ("unequal_arms", "^", 0.16)):
+        for variant, mk, off in ((None, "o", -0.17), ("unequal_arms", "^", 0.17)):
             for c in _sim_cells(sim, variant):
                 b = c["fitted"]["bias_vs_truth"][k]["bias_pts"]
                 axs.scatter(
                     b,
                     i + off,
-                    s=15,
+                    s=22,
                     marker=mk,
-                    lw=0.8,
+                    lw=0.9,
                     zorder=3,
                     edgecolor=col,
                     facecolor=col if c["q"] < 1 else "white",
                 )
 
 
-def panel_result0(ax, axs, audit: dict, sim: dict) -> None:
+def ov_result0(
+    fig,
+    x: float,
+    y: float,
+    w_labels: float,
+    w_forest: float,
+    w_bias: float,
+    h: float,
+    audit: dict,
+    sim: dict,
+) -> None:
+    """(b): the visit lift under each estimator on the released file, and each estimator's
+    bias in the release simulation, sharing the rows."""
     est = audit["effects"]["estimates"]
-    ax.axvline(100 * est["dim"]["rel"], color=GRID, lw=0.9, ls="--", zorder=0)
-    for i, (k, _lab, fam) in enumerate(FOREST):
+    ax = _ov_axes(fig, x + w_labels, y, w_forest, h)
+    axs = _ov_axes(fig, x + w_labels + w_forest + 0.2, y, w_bias, h, sharey=ax)
+    ax.axvline(100 * est["dim"]["rel"], color=GRID, lw=1.0, ls="--", zorder=0)
+    lo_all = min(100 * est[k]["rel_ci95"][0] for k, *_ in OV_FOREST)
+    hi_all = max(100 * est[k]["rel_ci95"][1] for k, *_ in OV_FOREST)
+    xmin, xmax = 5 * np.floor((lo_all - 1) / 5), hi_all + 1.5
+    for i, (k, _lab, fam, label) in enumerate(OV_FOREST):
         e = est[k]
-        lo, hi = e["rel_ci95"]
+        lo, hi = (100 * v for v in e["rel_ci95"])
+        p = 100 * e["rel"]
         ax.errorbar(
-            100 * e["rel"],
+            p,
             i,
-            xerr=[[100 * (e["rel"] - lo)], [100 * (hi - e["rel"])]],
+            xerr=[[p - lo], [hi - p]],
             fmt="o",
-            ms=5,
+            ms=5.5,
             color=ESTIMATOR_FAMILY[fam],
-            lw=1.3,
+            lw=1.6,
             capsize=0,
         )
-        ax.text(100 * hi + 0.5, i, f"+{100 * e['rel']:.1f}%", va="center", fontsize=7.6)
-    ax.set_yticks(range(len(FOREST)), [r[1] for r in FOREST])
-    ax.set_ylim(len(FOREST) - 0.5, -0.5)
-    lo_all = min(100 * est[k]["rel_ci95"][0] for k, _, _ in FOREST)
-    hi_all = max(100 * est[k]["rel_ci95"][1] for k, _, _ in FOREST)
-    ax.set_xlim(lo_all - 1.5, hi_all + 4.0)
-    ax.xaxis.set_major_locator(MultipleLocator(5))
-    ax.set_xlabel("Relative visit lift, %\n(released file, 95% CI)")
-    ax.set_title("(b) Result 0: visit lift by estimator", loc="left")
-    _sim_marks(axs, sim)
-    axs.axvline(0, color=MUTED, lw=0.8, zorder=1)
+        if label:  # on the side with more room
+            right = xmax - hi > lo - xmin
+            ax.text(
+                hi + 0.5 if right else lo - 0.5,
+                i,
+                f"+{p:.1f}%",
+                va="center",
+                ha="left" if right else "right",
+                fontsize=OV_FONT,
+            )
+    ax.set_yticks(range(len(OV_FOREST)), [r[1] for r in OV_FOREST])
+    ax.set_ylim(len(OV_FOREST) - 0.5, -0.5)
+    ax.set_xlim(xmin, xmax)
+    # multiples of 5 at least half a unit inside the limits, so that no tick label reaches
+    # into the bias panel beside it
+    ax.set_xticks([t for t in range(0, 100, 5) if xmin + 0.5 <= t <= xmax - 0.5])
+    ax.set_xlabel("Visit lift, %\n(released file)")
+    _ov_sim_marks(axs, sim)
+    axs.axvline(0, color=MUTED, lw=0.9, zorder=1)
     axs.xaxis.set_major_locator(MultipleLocator(5))
     axs.tick_params(axis="y", left=False, labelleft=False)
-    axs.set_xlabel("Bias, points of lift\n(simulated releases)")
     axs.spines["left"].set_visible(False)
-    f = audit["effects"]["F"]
-    q, plain = f["quoted"], f["versions"]["ht_lgb"]
-    low = lambda qq: qq <= 0.3  # noqa: E731
-    cells = _sim_cells(sim, None)
-    f1 = sim_per_release(cells, "ht_lgb_r1", low)
-    ft = sim_per_release(cells, "true", low)
-    y0 = -_pt_to_axes(ax, 52)
-    ax.text(
-        0.0,
-        y0,
-        "Right: each estimator's bias against the known lift on simulated releases\n"
-        "(● main grid, ▲ second calibration, ○ none dropped, q = 1).",
-        transform=ax.transAxes,
-        fontsize=7.6,
-        color=MUTED,
-        va="top",
-        linespacing=1.3,
-    )
-    ax.text(
-        0.0,
-        y0 - _pt_to_axes(ax, 25),
-        f"Footprint share of the adjustment, pre-registered quote (logistic propensity, "
-        f'r = 1):\n{_ci(q, 100, 1, unit="%")}, read "near 0%" (A2.4); plain '
-        f"HT-design {_ci(plain, 100, 1, unit='%')}.\nIn simulated releases that kept "
-        f"at most 30% of non-visitors, the r = 1 share is\n{_m(_pct(min(f1)))} to "
-        f"{_m(_pct(max(f1)))} while the true share is {_m(_pct(min(ft)))} to "
-        f"{_m(_pct(max(ft)))}.",
-        transform=ax.transAxes,
-        fontsize=7.6,
-        color=NOTE,
-        va="top",
-        linespacing=1.3,
-    )
+    axs.set_xlabel("Simulated\nbias, points")
 
 
 def _curve(boot: dict, pid: str, est: str = "ht"):
@@ -570,46 +577,25 @@ def _curve(boot: dict, pid: str, est: str = "ht"):
     return np.asarray(c["point"]), np.asarray(c["ci95_lower"]), np.asarray(c["ci95_upper"])
 
 
-def panel_per_user(ax, boot: dict, head: dict) -> None:
+def ov_per_user(ax, boot: dict) -> None:
+    """(c): incremental visits per 1,000 users against the share of users targeted."""
     u = np.asarray(boot["curve_u_pct"], dtype=float)
     for pid in ("P0", "P1", "P4b", "P4", "P8"):
         lab, col, ls = POLICY[pid]
         p, lo, hi = _curve(boot, pid)
         ax.fill_between(u, lo, hi, color=col, alpha=0.16, lw=0)
-        ax.plot(u, p, color=col, ls=ls, lw=1.7 if pid == "P8" else 1.3, label=lab)
-    ax.axvline(10, color=GRID, lw=0.9, zorder=0)
+        ax.plot(u, p, color=col, ls=ls, lw=1.9 if pid == "P8" else 1.4, label=lab)
+    ax.axvline(10, color=GRID, lw=1.0, zorder=0)
     ax.set_xscale("log")
     ax.set_xticks([1, 2, 5, 10, 20, 50, 100], ["1", "2", "5", "10", "20", "50", "100"])
     ax.set_xlim(1, 100)
     ax.set_ylim(bottom=0)
-    ax.set_xlabel("Users targeted, % of the evaluation set (log scale)")
-    ax.set_ylabel("Incremental visits per 1,000 users\n(HT-design, 95% band)")
-    ax.set_title("(c) Targeting per user", loc="left")
-    handles, labels = ax.get_legend_handles_labels()
-    order = [4, 3, 2, 1, 0]
-    ax.legend(
-        [handles[i] for i in order],
-        [labels[i] for i in order],
-        loc="upper left",
-        fontsize=7.6,
-        handlelength=2.2,
-    )
-    r = head["h1"]["by_estimator"]["ht"]["R_10"]
-    ax.text(
-        0.0,
-        -_pt_to_axes(ax, 40),
-        "R(10%): the share of ITT*'s gain over random at a 10% user budget that a reach\n"
-        f"ranking reproduces (HT-design): ê⁻ {_ci(r['P4b']['share'], 100, unit='%')}, "
-        f"ê {_ci(r['P4']['share'], 100, unit='%')}.",
-        transform=ax.transAxes,
-        fontsize=7.6,
-        color=NOTE,
-        va="top",
-        linespacing=1.3,
-    )
+    ax.set_xlabel("Users targeted, % of the\nevaluation set (log scale)")
+    ax.set_ylabel("Incremental visits per\n1,000 users (HT-design)")
 
 
-def panel_per_exposure(ax, boot: dict, head: dict) -> None:
+def ov_per_exposure(ax, boot: dict, head: dict) -> None:
+    """(d): incremental visits against paid exposures for ITT* and tau_c*."""
     from matplotlib.ticker import FixedLocator, NullFormatter
 
     n = boot["n_users"]
@@ -622,48 +608,53 @@ def panel_per_exposure(ax, boot: dict, head: dict) -> None:
         lo = np.array([pe[b]["value_per_1000_users"]["ci95"][0] for b in bs])
         hi = np.array([pe[b]["value_per_1000_users"]["ci95"][1] for b in bs])
         ax.fill_between(x, lo, hi, color=col, alpha=0.16, lw=0)
-        ax.plot(x, y, color=col, lw=1.5, marker="o", ms=3.5, label=lab)
+        ax.plot(x, y, color=col, lw=1.7, marker="o", ms=4, label=lab)
         i10 = bs.index("0.1")
-        ax.scatter([x[i10]], [y[i10]], s=50, facecolor="white", edgecolor=col, lw=1.4, zorder=4)
+        ax.scatter([x[i10]], [y[i10]], s=60, facecolor="white", edgecolor=col, lw=1.5, zorder=4)
     ax.set_xscale("log")
     ax.xaxis.set_major_locator(FixedLocator([0.3, 1, 3, 10, 20]))
     ax.set_xticks([0.3, 1, 3, 10, 20], ["0.3", "1", "3", "10", "20"])
     ax.xaxis.set_minor_formatter(NullFormatter())
     ax.set_ylim(bottom=0)
-    ax.set_xlabel(
-        "Paid exposures per 1,000 users (HT-design, log scale; budgets of 1%\n"
-        "to 50% of planned exposures; open circles: 10%)"
+    ax.set_xlabel("Paid exposures per 1,000 users\n(log scale; open circles: 10% budget)")
+    ax.set_ylabel("Incremental visits per\n1,000 users (HT-design)")
+
+
+def _ov_footprint_note(audit: dict, sim: dict) -> str:
+    """(b)'s red note: the footprint share with plain HT-design and as quoted, and what the
+    quoted r = 1 version gives on simulated releases that dropped most non-visitors."""
+    f = audit["effects"]["F"]
+    q, plain = f["quoted"], f["versions"]["ht_lgb"]
+    cells = _sim_cells(sim, None)
+    low = lambda qq: qq <= 0.3  # noqa: E731
+    q_low = max(c["q"] for c in cells if low(c["q"]))
+    f1 = sim_per_release(cells, "ht_lgb_r1", low)  # the simulation's r = 1 version
+    ft = sim_per_release(cells, "true", low)
+    span = lambda v: f"{_pct(min(v))} to {_pct(max(v))}".replace("-", "\u2212")  # noqa: E731
+    return (
+        "Footprint share of the adjustment:\n"
+        f"{_ci(plain, 100, 1, unit='%')} with plain HT-design;\n"
+        f"quoted {_ci(q, 100, 1, unit='%')} "
+        f"({_version_label(q['version']).replace(' propensity', '')}).\n"
+        f"Simulated releases keeping \u2264 {100 * q_low:.0f}% of non-visitors:\n"
+        f"r = 1 share {span(f1)}; true {span(ft)}"
     )
-    ax.set_ylabel("Incremental visits per 1,000 users\n(HT-design, 95% band)")
-    ax.set_title("(d) Targeting per paid exposure", loc="left")
-    ax.legend(loc="upper left", fontsize=7.6)
-    g = h2["primary"]["G"]
-    dec = h2["decision"]
-    cells = h2["cells"]
-    excl = [k for k, v in dec["cells_ci_sign"].items() if v != 0]
-    excl_txt = ", ".join(
-        f"{EST_NAME[cells[k]['estimator']]} at r = {cells[k]['r']} "
-        f"(which favors {'\u03c4c*' if dec['cells_ci_sign'][k] > 0 else 'ITT*'})"
-        for k in excl
-    )
-    ax.text(
-        0.0,
-        -_pt_to_axes(ax, 52),
-        f"G(10%) = VPE(τc*) − VPE(ITT*) at a 10% exposure budget: "
-        f"{_ci(g, 1, 2, sign=True)}\nincremental visits per 1,000 paid exposures "
-        f"(HT-design, r = 1). Across estimators and r\n(rule A3): "
-        f"{dec['reading'].replace('_', ' ')}. The CI includes 0 in "
-        f"{len(dec['failing_cells'])} of {len(dec['cells_ci_sign'])} cells and\n"
-        f"excludes it only for {excl_txt}.",
-        transform=ax.transAxes,
-        fontsize=7.6,
-        color=NOTE,
-        va="top",
-        linespacing=1.3,
-    )
+
+
+H2_READING_WORDS = {
+    "robust": "robust across estimators and sampling rates",
+    "not_robust": "not robust across estimators and sampling rates",
+    "null": "no detectable gain at any estimator or sampling rate",
+    "depends_on_r": "its sign depends on the unknown sampling rate",
+}
 
 
 def overview_figure() -> None:
+    """Figure 1: (a) design and release, (b) Result 0, (c) per-user and (d) per-exposure
+    targeting, 7.5 inches wide with every text at least 10 points. Each result panel has one
+    short red note; the longer explanations are in the README caption. Vertical positions
+    are laid out from the bottom: the shared legend, the notes and axes of (c) and (d), then
+    the note, marker key and axes of (b)."""
     style()
     audit, sim = _load("audit.json"), _load("pipeline_sim.json")
     boot, head, contract = (
@@ -671,21 +662,97 @@ def overview_figure() -> None:
         _load("headline.json"),
         _load("contract.json"),
     )
-    fig = plt.figure(figsize=(12.6, 10.2))
-    gs = fig.add_gridspec(
-        2, 2, hspace=0.62, wspace=0.30, left=0.08, right=0.98, top=0.96, bottom=0.12
-    )
-    panel_schematic(fig.add_subplot(gs[0, 0]), contract)
-    sub = gs[0, 1].subgridspec(1, 2, width_ratios=[2.3, 1.0], wspace=0.09)
-    ax_f = fig.add_subplot(sub[0, 0])
-    ax_s = fig.add_subplot(sub[0, 1], sharey=ax_f)
-    panel_result0(ax_f, ax_s, audit, sim)
-    panel_per_user(fig.add_subplot(gs[1, 0]), boot, head)
-    panel_per_exposure(fig.add_subplot(gs[1, 1]), boot, head)
-    save(fig, "overview")
-
-
-EST_NAME = {"ht": "HT-design", "htc": "HT-design R2(c)", "aipw": "AIPW-p̂", "dim": "DiM"}
+    rc = {
+        "font.size": OV_FONT,
+        "axes.labelsize": OV_FONT,
+        "xtick.labelsize": OV_FONT,
+        "ytick.labelsize": OV_FONT,
+        "legend.fontsize": OV_FONT,
+        "lines.solid_capstyle": "round",
+    }
+    left, mid, right = 0.0, 3.7, OV_W - 0.05  # panel column edges, inches
+    yc, hc = 1.92, 2.1  # (c) and (d) axes: bottom and height
+    t2 = yc + hc + 0.36  # top of the (c) and (d) titles
+    note_b = t2 + 1.06  # top of the (b) note (five lines)
+    key_b = note_b + 0.5  # top of the (b) marker key (two rows)
+    yb, hb = key_b + 0.74, 2.05  # (b) axes: bottom (below: ticks, two-line labels), height
+    H = yb + hb + 0.45
+    with plt.rc_context(rc):
+        fig = plt.figure(figsize=(OV_W, H))
+        t1 = H - 0.05
+        _ov_text(fig, left, t1, "(a) Design and release", fontsize=OV_TITLE, weight="bold")
+        _ov_text(
+            fig, mid, t1, "(b) Result 0: visit lift by estimator", fontsize=OV_TITLE, weight="bold"
+        )
+        ov_schematic(fig, left + 0.02, t2 + 0.3, 3.55, t1 - 0.38 - (t2 + 0.3), contract)
+        ov_result0(fig, mid, yb, 1.2, 1.22, right - mid - 1.2 - 1.22 - 0.2, hb, audit, sim)
+        W = OV_W
+        key = [
+            Line2D([], [], ls="", marker="o", ms=6, color=MUTED, label="simulated: main grid"),
+            Line2D([], [], ls="", marker="^", ms=6, color=MUTED, label="second calibration"),
+            Line2D([], [], ls="", marker="o", ms=6, color=MUTED, mfc="white", label="none dropped"),
+        ]
+        fig.legend(
+            handles=key,
+            loc="upper right",
+            ncol=2,
+            frameon=False,
+            bbox_to_anchor=(right / W, key_b / H),
+            handletextpad=0.3,
+            columnspacing=1.0,
+            borderaxespad=0,
+            borderpad=0,
+        )
+        _ov_text(fig, mid, note_b, _ov_footprint_note(audit, sim), color=NOTE, linespacing=1.3)
+        _ov_text(fig, left, t2, "(c) Targeting per user", fontsize=OV_TITLE, weight="bold")
+        _ov_text(fig, mid, t2, "(d) Targeting per paid exposure", fontsize=OV_TITLE, weight="bold")
+        axc = _ov_axes(fig, left + 0.72, yc, mid - 0.3 - (left + 0.72), hc)
+        ov_per_user(axc, boot)
+        axd = _ov_axes(fig, mid + 0.72, yc, right - (mid + 0.72), hc)
+        ov_per_exposure(axd, boot, head)
+        r = head["h1"]["by_estimator"]["ht"]["R_10"]
+        _ov_text(
+            fig,
+            left,
+            yc - 0.72,
+            "Reach share of ITT*'s gain at a 10% budget:\n"
+            f"ê⁻ {_ci(r['P4b']['share'], 100, unit='%')}; "
+            f"ê {_ci(r['P4']['share'], 100, unit='%')}",
+            color=NOTE,
+            linespacing=1.3,
+        )
+        g = head["h2"]["primary"]["G"]
+        _ov_text(
+            fig,
+            mid,
+            yc - 0.72,
+            f"G(10%) = {_ci(g, 1, 2, sign=True)} incremental\n"
+            "visits per 1,000 paid exposures;\n"
+            f"{H2_READING_WORDS[head['h2']['decision']['reading']]}",
+            color=NOTE,
+            linespacing=1.3,
+        )
+        entries = [
+            (POLICY["P8"][0], POLICY["P8"][1], "-", 1.9),
+            (TAU[0], TAU[1], "-", 1.7),
+            (POLICY["P4"][0], POLICY["P4"][1], "-", 1.4),
+            (POLICY["P1"][0], POLICY["P1"][1], "-", 1.4),
+            (POLICY["P4b"][0], POLICY["P4b"][1], "-", 1.4),
+            (POLICY["P0"][0], POLICY["P0"][1], POLICY["P0"][2], 1.4),
+        ]
+        fig.legend(
+            [Line2D([], [], color=c, ls=ls, lw=lw) for _, c, ls, lw in entries],
+            [lab for lab, *_ in entries],
+            loc="lower left",
+            ncol=3,
+            frameon=False,
+            bbox_to_anchor=(0, 0),
+            borderaxespad=0,
+            columnspacing=1.2,
+            handlelength=2.0,
+            handletextpad=0.5,
+        )
+        save(fig, "overview", dpi=OV_DPI)
 
 
 def reach_share_figure() -> None:
