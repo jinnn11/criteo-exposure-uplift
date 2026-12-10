@@ -747,12 +747,23 @@ def render_tests(t: Tracer) -> str:
         "(the CI suite, `make test`), and "
         f"{t.num(by + '/slow/passed', 'int')} check the downloaded file, the saved splits and "
         "models and the recorded order of selection and scoring (`make test-slow`). Line "
-        "coverage of `src/ceu` is "
-        f"{t.num(full + '/totals/src~1ceu/percent', 'pctval1')} under the full suite and "
-        f"{t.num(fast + '/totals/src~1ceu/percent', 'pctval1')} under the CI suite; the "
+        f"coverage of `src/ceu` is {_coverage_words(t, full, fast)}; the "
         "pipeline scripts are exercised by `make all` rather than by unit tests "
         f"({t.num(full + '/totals/scripts/percent', 'pctval1')} of their lines run under the "
         "full suite). Source: `results/test_coverage.json`."
+    )
+
+
+def _coverage_words(t: Tracer, full: str, fast: str) -> str:
+    pkg = "/totals/src~1ceu"
+    if t.get(full + pkg + "/covered_lines") == t.get(fast + pkg + "/covered_lines"):
+        return (
+            f"{t.num(full + pkg + '/percent', 'pctval1')} under both the CI suite and the full "
+            "suite (the slow tests reach no line of it that the CI suite misses)"
+        )
+    return (
+        f"{t.num(full + pkg + '/percent', 'pctval1')} under the full suite and "
+        f"{t.num(fast + pkg + '/percent', 'pctval1')} under the CI suite"
     )
 
 
