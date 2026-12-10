@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Budget planner: exposure-aware uplift on Criteo's uplift data</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>Budget planner</h1>
+  <p class="lede">Which targeting policy gives the most net value for a budget, when you pay per
+    targeted user, per paid exposure, or both? Estimates come from the evaluation set of Criteo's
+    uplift data (HT-design, with 95% bootstrap intervals).</p>
+
+  <form class="controls" id="controls" onsubmit="return false">
+    <div>
+      <label for="pricing">Pricing</label>
+      <select id="pricing">
+        <option value="user">Per targeted user</option>
+        <option value="exposure" selected>Per paid exposure (CPM)</option>
+        <option value="mixed">Mixed: per user and per exposure</option>
+      </select>
+      <span class="hint">The budget is spent in the same units.</span>
+    </div>
+    <div id="lambda-box" class="hidden">
+      <label for="lambda">&lambda;: cost per user in units of one exposure</label>
+      <select id="lambda"></select>
+      <span class="hint">Cost per user = &lambda; &times; CPM / 1,000.</span>
+    </div>
+    <div>
+      <label for="budget">Budget: <span id="budget-out"></span></label>
+      <input type="range" id="budget" min="0.5" max="50" step="0.25" value="10">
+      <span class="hint" id="budget-hint"></span>
+    </div>
+    <div>
+      <label for="value">Value per incremental visit ($)</label>
+      <input type="number" id="value" min="0" step="0.01" value="1.00">
+    </div>
+    <div>
+      <label for="cpm">Cost per 1,000 exposures, CPM ($)</label>
+      <input type="number" id="cpm" min="0" step="0.5" value="5.00">
+    </div>
+    <div id="cpu-box">
+      <label for="cpu">Cost per targeted user ($)</label>
+      <input type="number" id="cpu" min="0" step="0.001" value="0.002">
+    </div>
+    <div>
+      <label for="r">Assumed non-visitor sampling</label>
+      <select id="r"></select>
+      <span class="hint">r = weight of each released non-visitor (1 / share Criteo kept, which it
+        did not publish). It moves the cost side: user and exposure counts.</span>
+    </div>
+  </form>
+
+  <p class="recommendation" id="recommendation" aria-live="polite"></p>
+
+  <div class="chart-wrap"><canvas id="chart" aria-label="Incremental visits by budget for each policy" role="img"></canvas></div>
+  <p class="note" id="chart-note"></p>
+
+  <table id="table">
+    <thead>
+      <tr>
+        <th>Policy</th>
+        <th>Users targeted per 1,000</th>
+        <th>Paid exposures per 1,000 users</th>
+        <th>Incremental visits per 1,000 users</th>
+        <th>Incremental visits per 1,000 paid exposures</th>
+        <th>Break-even CPM ($)</th>
+        <th>Net value per 1,000 users ($)</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+  <p class="note">Brackets: 95% intervals over 500 bootstrap replicates. Net value = value per visit
+    &times; incremental visits &minus; cost, at the point estimates. Break-even CPM = value per visit
+    &times; incremental visits per exposure &times; 1,000.</p>
+
+  <footer>
+    <p>Relative comparisons on Criteo's released (subsampled) data; absolute rates are not
+      real-world rates. Data derived from the Criteo Uplift Prediction Dataset v2.1, licensed
+      CC BY-NC-SA 4.0; the derived curves in <code>data/curves.json</code> carry the same license.
+      Charts: Chart.js 4.6.3 (MIT), vendored in <code>vendor/</code>.</p>
+    <p>Nathan Sankaran &middot; criteo-exposure-uplift</p>
+  </footer>
+</main>
+<script src="vendor/chart.umd.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
