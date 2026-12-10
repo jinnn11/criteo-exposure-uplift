@@ -142,3 +142,39 @@ def test_page_numbers_equal_python_recomputation():
             assert a["users"] == pytest.approx(b["users"], rel=1e-12)
             for x, y in zip(a["breakEvenCpm"], b["breakEvenCpm"], strict=True):
                 assert (x is None and y is None) or x == pytest.approx(y, rel=1e-12)
+
+
+def _export_module():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("x09", ROOT / "scripts" / "09_export_demo.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+@pytest.mark.parametrize("r", [1, 5, 20])
+def test_export_metrics_match_the_evaluation_formulas(r):
+    """The demo's per-estimator metrics equal ceu.evaluation's on random prefix sums."""
+    import numpy as np
+
+    from ceu import evaluation as E
+
+    x09 = _export_module()
+    r06 = x09._robustness_module()
+    names = r06.demo_columns(r)
+    rng = np.random.default_rng(r)
+    a = rng.uniform(1.0, 2.0, size=(3, 4, len(names)))
+    ix = {k: i for i, k in enumerate(names)}
+    a[..., ix["cnt"]] = rng.uniform(50, 60, size=(3, 4))
+    a[..., ix["vis"]] = rng.uniform(5, 6, size=(3, 4))
+    a[..., ix["ty"]] = rng.uniform(4, 5, size=(3, 4))
+    a[..., ix["cn"]] = rng.uniform(6, 7, size=(3, 4))
+    tot = {"cnt": rng.uniform(500, 600, size=3), "vis": rng.uniform(40, 50, size=3)}
+    m = x09.metrics(a, names, tot, float(r))
+    for est in ("ht", "dim", "aipw", "htc"):
+        ref = E.per_exposure(a, names, tot, est, float(r))
+        assert np.allclose(m[est]["vpe"], ref["vpe"])
+        assert np.allclose(m[est]["visits"], ref["value_per_1000_users"])
+        assert np.allclose(m[est]["visits"], E.value_per_user(a, names, tot, est, float(r)))
+    assert np.allclose(m["users"] / 1000, ref["share_of_users"])

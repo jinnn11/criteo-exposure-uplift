@@ -233,6 +233,47 @@ def matches_primary(primary: dict, other: dict) -> bool:
 
 
 # ---------------------------------------------------------------------------
+# Composition of a policy's set (R1): why plain HT-design stands apart on some sets
+# ---------------------------------------------------------------------------
+def set_composition_stats(t, y, d, p_nv, mu0, mu1, clip) -> dict:
+    """Arm and visit composition of one set of users (arrays cut to the set).
+
+    ``p_nv`` is the unclipped design propensity, ``mu0`` and ``mu1`` the training outcome
+    models. Two odds factors are reported. The set-level factor (1 - v1) / (1 - v0) uses the
+    set's released visit rates. R2(c) at r = 1 instead multiplies each user's propensity
+    odds by (1 - mu0(x)) / (1 - mu1(x)), and HT-design's sums run over visitors only, so the
+    factor that moves R2(c) is that per-user factor averaged over the set's visitors, by arm.
+    """
+    t, y, d = (np.asarray(v, dtype=np.float64) for v in (t, y, d))
+    mu0, mu1 = np.asarray(mu0, dtype=np.float64), np.asarray(mu1, dtype=np.float64)
+    p = clip_p(p_nv, clip)
+    pc = corrected_propensity(p_nv, mu0, mu1, 1, clip)
+    factor = (1.0 - mu0) / (1.0 - mu1)
+    nv, tr = y == 0, t == 1
+    v1, v0 = y[tr].mean(), y[~tr].mean()
+    return {
+        "users": int(t.size),
+        "treated_share": float(t.mean()),
+        "visit_rate_treated": float(v1),
+        "visit_rate_control": float(v0),
+        "treated_share_among_nonvisitors": float(t[nv].mean()),
+        "mean_p_nv_clipped_nonvisitors": float(p[nv].mean()),
+        "treated_share_among_visitors": float(t[~nv].mean()),
+        "mean_p_nv_clipped_visitors": float(p[~nv].mean()),
+        "exposure_rate_treated": float(d[tr].mean()),
+        "visit_rate_odds_factor_1mv1_over_1mv0": float((1 - v1) / (1 - v0)),
+        "mean_mu0": float(mu0.mean()),
+        "mean_mu1": float(mu1.mean()),
+        "r2c_r1_factor_mean_treated_visitors": float(factor[~nv & tr].mean()),
+        "r2c_r1_factor_mean_control_visitors": float(factor[~nv & ~tr].mean()),
+        "r2c_r1_factor_mean_nonvisitors": float(factor[nv].mean()),
+        "dim_itt_per_1000_users": float(1000 * (v1 - v0)),
+        "ht_itt_per_1000_users": float(1000 * np.mean(t * y / p - (1 - t) * y / (1 - p))),
+        "ht_r2c_r1_itt_per_1000_users": float(1000 * np.mean(t * y / pc - (1 - t) * y / (1 - pc))),
+    }
+
+
+# ---------------------------------------------------------------------------
 # S4: calibration by decile
 # ---------------------------------------------------------------------------
 def decile_differences(arr: np.ndarray) -> np.ndarray:

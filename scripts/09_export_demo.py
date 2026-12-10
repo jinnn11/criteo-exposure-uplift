@@ -1,19 +1,23 @@
 #!/usr/bin/env python
 """Export the budget planner's data (docs/data/curves.json) from the demo sums.
 
-The sums come from ``scripts/06_robustness.py --part sums --pass demo``: HT-design prefix sums
-along each policy's order at 200 budgets (0.25% to 50% in steps of 0.25%), for every
-non-visitor weight r in {1, 5, 20} and three budget modes: a share of users ('u'), a share of
-planned exposures ('b') and a share of planned mixed cost, lambda per user plus planned
-exposures ('m{lambda}'). The bootstrap is the first 500 replicates of the headline draw.
+The sums come from ``scripts/06_robustness.py --part sums --pass demo``: prefix sums along
+each policy's order at 200 budgets (0.25% to 50% in steps of 0.25%), for every non-visitor
+weight r in {1, 5, 20} and three budget modes: a share of users ('u'), a share of planned
+exposures ('b') and a share of planned mixed cost, lambda per user plus planned exposures
+('m{lambda}'). The bootstrap is the first 500 replicates of the headline draw.
 
-Per policy, mode, r and budget the file holds, with 2.5 and 97.5 percentiles:
-- ``visits``: incremental visits per 1,000 users of the (re-weighted) population;
-- ``exp``: paid exposures per 1,000 users of the population (HT-design estimate);
-- ``vpe``: incremental visits per 1,000 paid exposures;
-and ``users``, users targeted per 1,000 users of the population (point only). Non-visitors
-carry weight r in user counts, exposure counts and totals; HT numerators are unchanged (R2).
-Aggregates only: no row-level data.
+Per policy, mode, r and budget the file holds ``users``, users targeted per 1,000 users of
+the (re-weighted) population (point only), and for each of four estimators of policy value
+(``ht`` HT-design, the primary; ``dim`` the difference in means; ``aipw`` AIPW-p̂ with the
+evaluation nuisances re-calibrated to r; ``htc`` HT-design R2(c), its odds factor corrected
+at r), with 2.5 and 97.5 percentiles:
+- ``visits``: incremental visits per 1,000 users of the population;
+- ``exp``: paid exposures per 1,000 users of the population;
+- ``vpe``: incremental visits per 1,000 paid exposures.
+The formulas are those of ``ceu.evaluation.per_exposure``. Non-visitors carry weight r in
+user counts, exposure counts and totals; HT numerators are unchanged (R2). Aggregates only:
+no row-level data.
 """
 
 from __future__ import annotations
@@ -55,20 +59,44 @@ def _r(x: np.ndarray) -> list:
     return [None if not np.isfinite(v) else float(f"{v:.4g}") for v in np.asarray(x, float)]
 
 
-def metrics(a: np.ndarray, cols: list[str], tot: dict, r: float) -> dict[str, np.ndarray]:
-    """Per-replicate metrics from prefix sums ``a`` (replicates, cuts, columns)."""
+ESTIMATORS = {
+    "ht": "HT-design (primary)",
+    "dim": "DiM (difference in means)",
+    "aipw": "AIPW-p̂ (covariate-adjusted)",
+    "htc": "HT-design R2(c) (odds factor corrected at r)",
+}
+
+
+def metrics(a: np.ndarray, cols: list[str], tot: dict, r: float) -> dict:
+    """Per-replicate metrics from prefix sums ``a`` (replicates, cuts, columns): users
+    targeted, and incremental visits, paid exposures and VPE under each estimator."""
     c = {k: a[:, :, i] for i, k in enumerate(cols)}
+    rc = f"{r:g}"
     n_r = (tot["vis"] + r * (tot["cnt"] - tot["vis"]))[:, None]
-    exp = c["hd_v"] + r * c["hd_n"]
     users = c["vis"] + r * (c["cnt"] - c["vis"])
+    treated = c["ty"] + r * ((c["cnt"] - c["vis"]) - c["cn"])
+    control = (c["vis"] - c["ty"]) + r * c["cn"]
     with np.errstate(divide="ignore", invalid="ignore"):
-        vpe = np.where(exp > 0, 1000 * c["hy"] / exp, np.nan)
-    return {
-        "visits": 1000 * c["hy"] / n_r,
-        "exp": 1000 * exp / n_r,
-        "vpe": vpe,
-        "users": 1000 * users / n_r,
+        lift = c["ty"] / treated - (c["vis"] - c["ty"]) / control
+        exposed_share = (c["d_v"] + r * c["d_n"]) / treated
+    num = {
+        "ht": c["hy"],
+        "dim": users * lift,
+        "aipw": c[f"gy_r{rc}"],
+        "htc": c[f"hy_c{rc}"],
     }
+    den = {
+        "ht": c["hd_v"] + r * c["hd_n"],
+        "dim": users * exposed_share,
+        "aipw": c[f"gd_r{rc}"],
+        "htc": c[f"hdc{rc}_v"] + r * c[f"hdc{rc}_n"],
+    }
+    out: dict = {"users": 1000 * users / n_r}
+    for e in ESTIMATORS:
+        with np.errstate(divide="ignore", invalid="ignore"):
+            vpe = np.where(den[e] != 0, 1000 * num[e] / den[e], np.nan)
+        out[e] = {"visits": 1000 * num[e] / n_r, "exp": 1000 * den[e] / n_r, "vpe": vpe}
+    return out
 
 
 def build(cfg) -> dict:
@@ -90,22 +118,27 @@ def build(cfg) -> dict:
             cols = facts["group_cols"][p][g]
             mp = metrics(a_point, cols, tp, float(r))
             mb = metrics(gb[p][g], cols, tb, float(r))
-            entry = {}
-            for k in ("visits", "exp", "vpe"):
-                entry[k] = _r(mp[k][0])
-                lo, hi = np.nanpercentile(mb[k], [2.5, 97.5], axis=0)
-                entry[f"{k}_lo"] = _r(lo)
-                entry[f"{k}_hi"] = _r(hi)
-            entry["users"] = _r(mp["users"][0])
+            entry: dict = {"users": _r(mp["users"][0])}
+            for e in ESTIMATORS:
+                entry[e] = {}
+                for k in ("visits", "exp", "vpe"):
+                    entry[e][k] = _r(mp[e][k][0])
+                    with np.errstate(invalid="ignore"):
+                        lo, hi = np.nanpercentile(mb[e][k], [2.5, 97.5], axis=0)
+                    entry[e][f"{k}_lo"] = _r(lo)
+                    entry[e][f"{k}_hi"] = _r(hi)
             curves.setdefault(mode, {}).setdefault(r, {})[p] = entry
     n_rep = int(next(iter(tb.values())).shape[0])
     return {
         "meta": {
-            "description": "Budget planner data: HT-design estimates on the evaluation set of "
-            "Criteo Uplift v2.1 (released file), per policy, budget mode, non-visitor weight r "
-            "and budget, with 95% percentile intervals from a paired Poisson bootstrap over users "
-            f"({n_rep} replicates, the first of the headline draw). Relative comparisons on "
-            "Criteo's released (subsampled) data; absolute rates are not real-world rates.",
+            "description": "Budget planner data: estimates on the evaluation set of Criteo "
+            "Uplift v2.1 (released file) under four estimators of policy value, per policy, "
+            "budget mode, non-visitor weight r and budget, with 95% percentile intervals from a "
+            f"paired Poisson bootstrap over users ({n_rep} replicates, the first of the headline "
+            "draw). Relative comparisons on Criteo's released (subsampled) data; absolute rates "
+            "are not real-world rates.",
+            "estimators": ESTIMATORS,
+            "primary_estimator": "ht",
             "license": "CC BY-NC-SA 4.0 (derived from the Criteo Uplift Prediction Dataset v2.1)",
             "grid": facts["grid"],
             "r": facts["r"],

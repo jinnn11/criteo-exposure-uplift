@@ -62,3 +62,31 @@ def test_text_overlap_check_finds_overlaps_only():
     ax.text(0.1, 0.1, "second label", transform=ax.transAxes)
     assert text_overlaps(fig) == []
     plt.close(fig)
+
+
+def test_set_composition_reports_the_set_and_the_visitor_weighted_factor():
+    # four treated users (two visitors, one exposed) and two controls (one visitor)
+    t = np.array([1, 1, 1, 1, 0, 0])
+    y = np.array([1, 1, 0, 0, 1, 0])
+    d = np.array([1, 0, 0, 0, 0, 0])
+    p_nv = np.full(6, 0.8)
+    mu0 = np.array([0.5, 0.2, 0.1, 0.1, 0.6, 0.1])
+    mu1 = np.array([0.75, 0.6, 0.1, 0.1, 0.8, 0.1])
+    s = RB.set_composition_stats(t, y, d, p_nv, mu0, mu1, (0.75, 0.95))
+    assert s["users"] == 6
+    assert np.isclose(s["treated_share"], 4 / 6)
+    assert np.isclose(s["visit_rate_treated"], 0.5)
+    assert np.isclose(s["visit_rate_control"], 0.5)
+    assert np.isclose(s["visit_rate_odds_factor_1mv1_over_1mv0"], 1.0)
+    assert np.isclose(s["exposure_rate_treated"], 0.25)
+    # per-user factor (1 - mu0) / (1 - mu1): 2 and 2 for the treated visitors, 2 for the
+    # control visitor, 1 for every non-visitor; the set-level factor above is 1
+    assert np.isclose(s["r2c_r1_factor_mean_treated_visitors"], 2.0)
+    assert np.isclose(s["r2c_r1_factor_mean_control_visitors"], 2.0)
+    assert np.isclose(s["r2c_r1_factor_mean_nonvisitors"], 1.0)
+    assert np.isclose(s["dim_itt_per_1000_users"], 0.0)
+    ht = 1000 * (2 / 0.8 - 1 / 0.2) / 6
+    assert np.isclose(s["ht_itt_per_1000_users"], ht)
+    # R2(c) at r = 1: odds 4 x 2 = 8, propensity 8/9, clipped to 0.95 is not reached
+    pc = 8 / 9
+    assert np.isclose(s["ht_r2c_r1_itt_per_1000_users"], 1000 * (2 / pc - 1 / (1 - pc)) / 6)

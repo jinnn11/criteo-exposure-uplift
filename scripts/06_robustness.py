@@ -13,7 +13,8 @@ R10 is S3 (results/replication_fl.json). Parts (``--part``):
   (deciles) with the first 500 replicates of the headline draw. ``cluster``: R3's cluster
   bootstrap (one Poisson weight per feature-vector group). ``dedup``: R3's population
   without any duplicated feature vector, with the headline draw's weights on its rows.
-  ``demo``: HT-design sums at the demo's 200 budgets (scripts/09_export_demo.py).
+  ``demo``: HT-design, DiM, AIPW-p̂ and R2(c) sums at the demo's 200 budgets
+  (scripts/09_export_demo.py).
 - ``aggregate``: results/robustness/r1_estimators.json, r3_duplicates.json,
   r7_conversions.json, r8_lambda_sweep.json, s4_calibration.json.
 - ``r9``: results/robustness/r9_policy_simulation.json (exact expected cell counts).
@@ -229,7 +230,7 @@ def build_pass(cfg, which: str):
             "share_of_exposed_kept": float(keep[d["exposure"] == 1].mean()),
         }
     if which == "demo":
-        return build_demo(cfg, sc, d, pid, seed, chunk, facts)
+        return build_demo(cfg, sc, d, nuis, pid, seed, chunk, facts)
     sub = {k: v[keep] for k, v in sc.items()}
     dd = {k: v[keep] for k, v in d.items()}
     nn = {k: v[keep] for k, v in nuis.items()}
@@ -297,11 +298,29 @@ def build_pass(cfg, which: str):
 
 
 # The demo's curves (scripts/09_export_demo.py): 200 budgets, 0.25% to 50% in steps of 0.25%,
-# for the non-visitor weights r of the demo's selector, three pricing modes.
+# for the non-visitor weights r of the demo's selector, three pricing modes, and the columns
+# of four estimators: HT-design, DiM, AIPW-p̂ and HT-design R2(c), each at the group's r.
 DEMO_GRID = np.round(np.arange(1, 201) * 0.0025, 6)  # 0.25%, 0.5%, ..., 50%
 DEMO_R = (1, 5, 20)
 DEMO_COLS = ["hy", "hd_v", "hd_n", "cnt", "vis"]
 DEMO_POLICIES = ["P0", "P1", "P3", "P4", "P4b"]
+
+
+def demo_columns(r: int) -> list[str]:
+    """HT-design, DiM, AIPW-p̂ and R2(c) columns of a demo group at weight r."""
+    rc = f"{r:g}"
+    return [
+        *DEMO_COLS,
+        "ty",
+        "cn",
+        "d_v",
+        "d_n",
+        f"hy_c{rc}",
+        f"hdc{rc}_v",
+        f"hdc{rc}_n",
+        f"gy_r{rc}",
+        f"gd_r{rc}",
+    ]
 
 
 def frac_cuts(cum: np.ndarray, fracs) -> np.ndarray:
@@ -310,14 +329,17 @@ def frac_cuts(cum: np.ndarray, fracs) -> np.ndarray:
     return np.minimum(k, cum.size)
 
 
-def build_demo(cfg, sc, d, pid, seed, chunk, facts):
-    """HT-design sums along each policy's order at the demo's budgets. Modes: 'u' (user
+def build_demo(cfg, sc, d, nuis, pid, seed, chunk, facts):
+    """Sums along each policy's order at the demo's budgets, for HT-design, DiM, AIPW-p̂
+    (evaluation nuisances re-calibrated to r) and HT-design R2(c) at each r. Modes: 'u' (user
     budget: share of users, non-visitors weighted r), 'b' (exposure budget: planned with ê
     at r = 1 and with the R2 cost model e_r otherwise, as in the H2 rule) and 'm{λ}'
     (mixed cost: λ per user plus planned exposures)."""
     clip = tuple(cfg["propensity_clip"])
     t, y, ex = d["treatment"], d["visit"], d["exposure"]
-    cols = E.build_columns(t, y, ex, sc["p_nv"], sc["p_nv"], sc["mu0"], sc["mu1"], [], clip)
+    cols = E.build_columns(
+        t, y, ex, sc["p_nv"], sc["p_nv"], sc["mu0"], sc["mu1"], DEMO_R, clip, nuis, DEMO_R
+    )
     n = cols.n
     itt, tau = pid["itt"], pid["tau"]
     lams = [float(x) for x in cfg["lambda_grid"]]
@@ -335,7 +357,8 @@ def build_demo(cfg, sc, d, pid, seed, chunk, facts):
             for lam in lams:
                 if p in ("P0", itt, tau, f"P11_{L.lambda_key(lam)}"):
                     groups[f"m{lam:g}_r{r}"] = frac_cuts(np.cumsum(rho * (lam + pe)), DEMO_GRID)
-        plans[p] = E.make_plan(p, order, groups, {g: DEMO_COLS for g in groups}, cols)
+        gcols = {g: demo_columns(int(g.rsplit("_r", 1)[1])) for g in groups}
+        plans[p] = E.make_plan(p, order, groups, gcols, cols)
     facts["n_users"] = n
     facts["grid"] = DEMO_GRID.tolist()
     facts["r"] = list(DEMO_R)
@@ -364,6 +387,7 @@ SUMS_CODE = [
     RB.ps_names,
     RB.cluster_poisson_chunk,
     frac_cuts,
+    demo_columns,
     build_demo,
     E.build_columns,
     E.cost_model,
@@ -507,7 +531,6 @@ def set_composition(cfg, plans_cuts: dict, itt: str, tau: str) -> dict:
     sc = EV.read_scores()
     d = EV.eval_rows(["treatment", "exposure", "visit"])
     t, y, dx = (d[k].astype(np.float64) for k in ("treatment", "visit", "exposure"))
-    p = np.clip(sc["p_nv"], *clip)
     i10 = cfg["budgets"]["exposure_fractions"].index(cfg["budgets"]["primary_exposure_fraction"])
     out = {}
     for name, pid in (("itt_star", itt), ("tau_star", tau), ("all_users", None)):
@@ -516,26 +539,9 @@ def set_composition(cfg, plans_cuts: dict, itt: str, tau: str) -> dict:
         else:
             order = policy_order(sc[L.POLICY_COLUMNS[pid]], sc["tie_key"])
             idx = order[: plans_cuts[pid]["be"][i10]]
-        tt, yy, dd, pp = t[idx], y[idx], dx[idx], p[idx]
-        m0, m1 = sc["mu0"][idx], sc["mu1"][idx]
-        nv = yy == 0
-        v1, v0 = yy[tt == 1].mean(), yy[tt == 0].mean()
-        out[name] = {
-            "users": int(idx.size),
-            "treated_share": float(tt.mean()),
-            "visit_rate_treated": float(v1),
-            "visit_rate_control": float(v0),
-            "treated_share_among_nonvisitors": float(tt[nv].mean()),
-            "mean_p_nv_clipped_nonvisitors": float(pp[nv].mean()),
-            "treated_share_among_visitors": float(tt[~nv].mean()),
-            "mean_p_nv_clipped_visitors": float(pp[~nv].mean()),
-            "exposure_rate_treated": float(dd[tt == 1].mean()),
-            "visit_rate_odds_factor_1mv1_over_1mv0": float((1 - v1) / (1 - v0)),
-            "mean_mu0": float(m0.mean()),
-            "mean_mu1": float(m1.mean()),
-            "dim_itt_per_1000_users": float(1000 * (v1 - v0)),
-            "ht_itt_per_1000_users": float(1000 * np.mean(tt * yy / pp - (1 - tt) * yy / (1 - pp))),
-        }
+        out[name] = RB.set_composition_stats(
+            t[idx], y[idx], dx[idx], sc["p_nv"][idx], sc["mu0"][idx], sc["mu1"][idx], clip
+        )
     return out
 
 
@@ -585,7 +591,10 @@ def part_aggregate(cfg) -> None:
             "post-stratification on f6 x f7 bins are report-only. h1: P4 = ê, P4b = ê⁻; R10 = "
             "R(10%), RQ = R_Q, each with the ratio stability rule; h2: G(10%) and the two VPEs "
             "per 1,000 paid exposures at an exposure budget of 10% (sets planned with ê). "
-            "set_composition: the arm and visit composition of the b = 10% sets (point values).",
+            "set_composition: the arm and visit composition of the b = 10% sets (point values), "
+            "with the set-level odds factor (1 - v1)/(1 - v0) and the per-user factor "
+            "(1 - mu0)/(1 - mu1) that R2(c) applies at r = 1, averaged over the set's treated "
+            "visitors, control visitors and non-visitors (ceu.robustness.set_composition_stats).",
             "estimators": {e: EST_NAMES[e] for e in R1_EST},
             **common,
             "poststrat_bins": meta["facts"]["poststrat_bins"],
