@@ -210,18 +210,24 @@ def _flip_words(rob: dict) -> str:
     return "; ".join(parts)
 
 
-def _label_lines(h1: dict) -> list[str]:
+def _and(items: list[str]) -> str:
+    """'a', 'a and b', 'a, b and c'."""
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def _label_lines(h1: dict) -> str:
     """Which readouts are not robust and why, and what holds under every estimator."""
     rob = h1["robustness"]
-    bad = [
-        f"{name} with {REACH[pid]} ({_flip_words(rob[k][pid])})"
-        for k, name in READOUTS.items()
-        for pid in REACH
-        if rob[k][pid]["label"] != "robust"
+    by_reason: dict[str, list[str]] = {}
+    for k, name in READOUTS.items():
+        for pid in REACH:
+            if rob[k][pid]["label"] != "robust":
+                by_reason.setdefault(_flip_words(rob[k][pid]), []).append(
+                    f"{name} with {REACH[pid]}"
+                )
+    out = [
+        f"Not robust: {_and(readouts)}, because {reason}." for reason, readouts in by_reason.items()
     ]
-    out = []
-    if bad:
-        out.append("Not robust: " + "; ".join(bad) + ".")
     every = [rob[k][pid] for k in READOUTS for pid in REACH]
     if all("share" in c["compared"] for c in every) and all(
         s == 1 for c in every for s in c["ci_sign_by_estimator"]["share"].values()
@@ -230,7 +236,7 @@ def _label_lines(h1: dict) -> list[str]:
             "In every row the share's CI lies above 0 under all three estimators: that reach "
             "reproduces part of ITT*'s value holds whichever estimator is used."
         )
-    return out
+    return " ".join(out)
 
 
 def _quote_words(name: str, q: dict, rob: dict, by: dict, k: str) -> str:
@@ -306,7 +312,7 @@ def render_h1(h: dict) -> str:
         'A change of direction or of significance in either is "not robust". The second '
         "comparison was added after these results were first reported (Deviations).",
         "",
-        *_label_lines(h1),
+        _label_lines(h1),
         "",
     ]
     quotes = []
@@ -320,7 +326,8 @@ def render_h1(h: dict) -> str:
                 f"no {name} share is quoted, because the 95% CI of its denominator includes 0 "
                 f"(ratio stability rule); the paired differences reach − ITT* are {diffs}"
             )
-    lines.append(f"**Headline (HT-design, ITT* = {itt}):** " + ". ".join(quotes) + ".")
+    # The bold span holds no asterisk: "ITT*" inside it would close the emphasis early.
+    lines.append(f"**Headline** (HT-design, ITT* = {itt}): " + ". ".join(quotes) + ".")
     curve = h1["curve"]["ht"]
     lines += [
         "",
@@ -422,9 +429,7 @@ def _r1_estimators_words(h2: dict) -> str:
     out = []
     for role, pid in (("vpe_itt_star", h2["itt_star"]), ("vpe_tau_star", h2["tau_star"])):
         who = "ITT*" if role == "vpe_itt_star" else "τc*"
-        vals = ", ".join(
-            f"{_vci(cells[c][role])} under {EST[cells[c]['estimator']]}" for c in order
-        )
+        vals = _and([f"{_vci(cells[c][role])} under {EST[cells[c]['estimator']]}" for c in order])
         ht_cell = next(c for c in order if cells[c]["estimator"] == "ht")
         ht = cells[ht_cell][role]["point"]
         rest = [cells[c][role]["point"] for c in order if c != ht_cell]
@@ -570,10 +575,7 @@ def render_h2(h: dict, boot: dict) -> str:
             "1",
             n,
             "sets planned with ê",
-            note=_report_only(
-                n_sweep,
-                "Every row but τc*'s is",
-            )
+            note=_report_only(n_sweep, "Rows other than the primary G(10%) are")
             + "; other budgets in `results/headline.json` → `h2.vpe_minus_itt_star_ht_r1`",
         ),
         "",
@@ -645,7 +647,7 @@ def render_r2(r2: dict, n: int) -> str:
     # Rule cells in this table: the A3 cells whose sets are planned with e_r (r != 1).
     in_rule = [(e, int(r)) for e, g, r in H2_CELLS.values() if g != "be"]
     n_rule = sum(1 for r in rs for e in ests if (e, int(r)) in in_rule)
-    rule_words = ", ".join(sorted({EST[e] for e, _ in in_rule}, key=list(EST.values()).index))
+    rule_words = _and(sorted({EST[e] for e, _ in in_rule}, key=list(EST.values()).index))
     rule_rs = " and ".join(str(r) for r in sorted({r for _, r in in_rule}))
     out += [
         "",
