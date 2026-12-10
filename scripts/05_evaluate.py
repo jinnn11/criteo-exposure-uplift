@@ -860,8 +860,26 @@ def build_h1(P, B, meta, cfg, sc) -> dict:
         "robustness": robust,
         "values_ht": values,
         "random_value_ht": both(P, B, pop_value, 1, "ht", u0),
+        "curve": r_curve(P, B, itt, reach, b["user_fractions"]),
         "diagnostics": h1_diagnostics(sc, itt, u0),
     }
+
+
+def r_curve(P, B, itt, reach, fracs) -> dict:
+    """R(u) at every user budget, with the stability of its denominator (other budgets are
+    reported as curves, PREREGISTRATION.md, H1)."""
+    out = {}
+    for e in ("ht", "dim", "aipw"):
+        out[e] = {}
+        for u in fracs:
+            i = E.pct_of(u) - 1
+            out[e][f"{u:g}"] = {
+                "denominator_ci_excludes_0": E.excludes_zero(
+                    both(P, B, above_random, itt, e, i, u)["ci95"]
+                ),
+                **{pid: both(P, B, share_u, pid, itt, e, i, u) for pid in reach},
+            }
+    return out
 
 
 def h2_cell(P, B, tau, itt, e, g, r, i) -> dict:

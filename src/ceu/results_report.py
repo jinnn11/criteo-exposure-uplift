@@ -189,6 +189,20 @@ def render_h1(h: dict) -> str:
                 f"(ratio stability rule); the paired differences reach − ITT* are {diffs}"
             )
     lines.append(f"**Headline (HT-design, ITT* = {itt}):** " + "; ".join(quotes) + ".")
+    curve = h1["curve"]["ht"]
+    lines += [
+        "",
+        "R(u) at the other user budgets (curve), HT-design:",
+        "",
+        "| User budget u | R(u), ê (P4) | R(u), ê⁻ (P4b) | Denominator's CI excludes 0 |",
+        "|---|---|---|---|",
+    ]
+    for u, row in curve.items():
+        lines.append(
+            f"| {_sh(float(u))} | {_shci(row['P4'])} | {_shci(row['P4b'])} | "
+            f"{'yes' if row['denominator_ci_excludes_0'] else 'no (ratio unstable)'} |"
+        )
+    lines += ["", _caption("HT-design", "1", n), ""]
     vals = h1["values_ht"]
     lines += [
         "",
