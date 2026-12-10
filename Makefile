@@ -10,7 +10,7 @@ export MKL_NUM_THREADS := $(THREADS)
 export VECLIB_MAXIMUM_THREADS := $(THREADS)
 export NUMEXPR_NUM_THREADS := $(THREADS)
 
-.PHONY: help setup data audit audit-file sim train fit select score figures report test test-slow lint format
+.PHONY: help setup data audit audit-file sim train fit select score evaluate figures report test test-slow lint format
 
 help:
 	@echo "make setup      uv sync (Python 3.12, locked dependencies)"
@@ -22,12 +22,14 @@ help:
 	@echo "make fit        grouped split, nuisance models, learners P5-P8 (results/learners.json)"
 	@echo "make select     ITT* on validation, then P9-P11, then tau_c* (results/selection.json)"
 	@echo "make score      score the evaluation set once (data/scores/eval_scores.parquet)"
+	@echo "make evaluate   H1, H2, R2 and S3 on the evaluation set, 2,000 paired bootstrap replicates"
+	@echo "                (results/headline.json, bootstrap_ci.json, r2.json, replication_fl.json)"
 	@echo "make figures    figures from results/*.json (figures/audit.png)"
-	@echo "make report     generated sections of DATA.md from results/*.json"
+	@echo "make report     generated sections of DATA.md and RESULTS.md from results/*.json"
 	@echo "make test       unit tests on synthetic data (pytest -m 'not slow')"
 	@echo "make test-slow  tests that need the downloaded data"
 	@echo "make lint       ruff check + format check"
-	@echo "Planned: evaluate, robust, demo, all"
+	@echo "Planned: robust, demo, all"
 
 setup:
 	$(UV) sync
@@ -61,6 +63,14 @@ select:
 
 score:
 	$(PY) scripts/03_train.py --parts score
+
+# Every stage first checks recorded hashes and times of the scored file and the selection,
+# and refuses to run from uncommitted code. The bootstrap stage is resumable by chunk.
+evaluate:
+	$(PY) scripts/05_evaluate.py --stage check
+	$(PY) scripts/05_evaluate.py --stage nuisances
+	$(PY) scripts/05_evaluate.py --stage sums
+	$(PY) scripts/05_evaluate.py --stage aggregate
 
 figures:
 	$(PY) scripts/08_figures.py

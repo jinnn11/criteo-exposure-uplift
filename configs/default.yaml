@@ -83,6 +83,17 @@ bootstrap:
   # Report-only bootstrap of the validation selection metrics (04_select.py --stage boot).
   validation_seed: 20261212
 
+evaluation:
+  # AIPW-p̂ evaluation nuisances (Amendment 1, A3): 3 folds of the evaluation set, assigned
+  # by a hash of fv_key with this salt (the split's salts would put every evaluation key in
+  # one fold); early stopping on an inner split hashed with salt + 1.
+  crossfit_folds: 3
+  crossfit_salt: 20261213
+  crossfit_inner_val_share: 0.10
+  # Paired Poisson bootstrap over evaluation users: chunk c draws its weights from
+  # SeedSequence([bootstrap_seed, c]), so chunks can be computed in any order.
+  bootstrap_seed: 20261215
+
 audit:
   # Public count pre-check thresholds (PREREGISTRATION.md, section 0), used verbatim so
   # the re-measured shares are comparable with the public count queries.
