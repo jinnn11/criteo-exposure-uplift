@@ -414,7 +414,10 @@ def _sim_sentence(cells: list[dict], lead: str) -> str:
             f"after correcting at the true rate, is {_span(own)}"
         )
     else:
-        cancel = f" (exact {_span(h10x)}; fitted and corrected at the true rate {_span(own)})"
+        cancel = (
+            f" (exact {_span(h10x)}; after correcting at the true rate, the fitted version is "
+            f"off by {_span(own)})"
+        )
     return (
         f"{lead} covariate adjustment (AIPW) was {low_or_off(aipw, aipw_x)} whenever "
         f"non-visitors were subsampled, and the difference in means {low_or_off(dim, dim_x)}. "
@@ -442,6 +445,11 @@ def _imbalance_words(sim_cells: list[dict], audit: dict) -> str:
     )
 
 
+def _share_span(vals: list[float]) -> str:
+    lo, hi = _share(min(vals)), _share(max(vals))
+    return lo if lo == hi else f"{lo} to {hi}"
+
+
 def _second_calibration_sentence(sim: dict, audit: dict) -> str:
     sc = sim["unequal_arms"]
     cells = [c for c in sc["cells"] if "fitted" in c]
@@ -454,6 +462,7 @@ def _second_calibration_sentence(sim: dict, audit: dict) -> str:
     f_true_full = sim_per_release(cells, "true", full)
     neg = sum(f < 0 for f in f_r1)
     gap = [c["fitted"]["dim_minus_aipw_phat_pts"]["mean"] for c in cells if c["q"] < 1]
+    gap_full = [c["fitted"]["dim_minus_aipw_phat_pts"]["mean"] for c in cells if c["q"] == 1]
     n_rel = sum(c["reps"] for c in cells)
     rate = lambda m: sum(c["fitted"]["balance_pass_rate"][m] * c["reps"] for c in cells)  # noqa: E731
     const_fail, lgb_pass = n_rel - round(rate("const")), round(rate("lgb"))
@@ -469,11 +478,11 @@ def _second_calibration_sentence(sim: dict, audit: dict) -> str:
         _sim_sentence(cells, lead)
         + f" The gap between the difference in means and AIPW was {_span(gap, False)} points "
         f"with non-visitors subsampled (file: {file_gap:.1f}). The r = 1 share was negative in "
-        f"{neg} of {len(f_r1)} releases that kept at most 30% (true share {_share(min(f_true))} "
-        f"to {_share(max(f_true))}), and {_share(min(f_r1_full))} to {_share(max(f_r1_full))} "
-        f"with none dropped, where the whole gap is design imbalance (true share "
-        f"{_share(min(f_true_full))} to {_share(max(f_true_full))}). The balance check "
-        f"rejected the constant propensity in {const_fail} of {n_rel} releases and passed the "
+        f"{neg} of {len(f_r1)} releases that kept at most 30% (true share "
+        f"{_share_span(f_true)}), and {_share_span(f_r1_full)} with none dropped, where there "
+        f"is no footprint and the gap is only {_span(gap_full, False)} points (true share "
+        f"{_share_span(f_true_full)}). The balance check rejected the constant propensity in "
+        f"{const_fail} of {n_rel} releases and passed the "
         f"fitted LightGBM propensity in {lgb_pass} of {n_rel}."
     )
 
