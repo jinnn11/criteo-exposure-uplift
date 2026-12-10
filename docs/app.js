@@ -39,9 +39,16 @@ function budgetIndex(grid, pct) {
   return best;
 }
 
+function estimatorOf(data, inp) {
+  return inp.estimator && data.meta.estimators[inp.estimator]
+    ? inp.estimator
+    : data.meta.primary_estimator;
+}
+
 // Every policy's numbers at the chosen budget, sorted by net value (highest first).
 function computeRows(data, inp) {
   const mk = modeKey(inp);
+  const est = estimatorOf(data, inp);
   const byPolicy = data.curves[mk][String(inp.r)];
   const i = budgetIndex(data.meta.grid, inp.budgetPct);
   const costPerExposure = inp.cpm / 1000;
@@ -49,21 +56,22 @@ function computeRows(data, inp) {
   const rows = [];
   for (const pid of Object.keys(byPolicy)) {
     const c = byPolicy[pid];
+    const e = c[est];
     const users = c.users[i];
-    const exp = c.exp[i];
-    const visits = c.visits[i];
+    const exp = e.exp[i];
+    const visits = e.visits[i];
     let cost;
     if (inp.pricing === "user") cost = costPerUser * users;
     else if (inp.pricing === "exposure") cost = costPerExposure * exp;
     else cost = costPerUser * users + costPerExposure * exp;
     const value = inp.valuePerVisit * visits;
-    const vpe = [c.vpe[i], c.vpe_lo[i], c.vpe_hi[i]];
+    const vpe = [e.vpe[i], e.vpe_lo[i], e.vpe_hi[i]];
     rows.push({
       pid: pid,
       name: data.policies[pid],
       users: users,
-      exp: [exp, c.exp_lo[i], c.exp_hi[i]],
-      visits: [visits, c.visits_lo[i], c.visits_hi[i]],
+      exp: [exp, e.exp_lo[i], e.exp_hi[i]],
+      visits: [visits, e.visits_lo[i], e.visits_hi[i]],
       vpe: vpe,
       breakEvenCpm: vpe.map((v) => (v === null ? null : inp.valuePerVisit * v)),
       cost: cost,
@@ -72,7 +80,38 @@ function computeRows(data, inp) {
     });
   }
   rows.sort((a, b) => b.net - a.net);
-  return { mode: mk, index: i, budget: data.meta.grid[i], rows: rows, best: rows[0] };
+  return {
+    mode: mk,
+    estimator: est,
+    index: i,
+    budget: data.meta.grid[i],
+    rows: rows,
+    best: rows[0],
+  };
+}
+
+// Is the recommendation estimator-sensitive? Every ranking spends the same planned budget,
+// so rankings are compared on incremental visits per 1,000 users: the recommendation is
+// flagged when, under another estimator, its 95% upper bound lies below another ranking's
+// point estimate (the runner-up's, random's or any other's) at the chosen budget.
+function estimatorCheck(data, inp) {
+  const res = computeRows(data, inp);
+  const best = res.best.pid;
+  const flags = [];
+  for (const est of Object.keys(data.meta.estimators)) {
+    if (est === res.estimator) continue;
+    const rows = computeRows(data, Object.assign({}, inp, { estimator: est })).rows;
+    const hi = rows.find((row) => row.pid === best).visits[2];
+    let above = null;
+    for (const row of rows) {
+      if (row.pid === best || hi === null || row.visits[0] === null) continue;
+      if (row.visits[0] > hi && (above === null || row.visits[0] > above.visits[0])) above = row;
+    }
+    if (above !== null) {
+      flags.push({ estimator: est, other: above.pid, bestHi: hi, otherPoint: above.visits[0] });
+    }
+  }
+  return { best: best, estimator: res.estimator, sensitive: flags.length > 0, flags: flags };
 }
 
 function fmt(v, nd) {
@@ -103,6 +142,7 @@ function readInputs() {
     cpm: num("cpm"),
     costPerUser: num("cpu"),
     r: parseInt(document.getElementById("r").value, 10),
+    estimator: document.getElementById("estimator").value,
   };
 }
 
@@ -126,10 +166,11 @@ const budgetLine = {
 
 function datasets(inp) {
   const byPolicy = DATA.curves[modeKey(inp)][String(inp.r)];
+  const est = estimatorOf(DATA, inp);
   const xs = DATA.meta.grid.map((g) => g * 100);
   const out = [];
   for (const pid of Object.keys(byPolicy)) {
-    const c = byPolicy[pid];
+    const c = byPolicy[pid][est];
     const col = colorOf(pid);
     const pts = (arr) => xs.map((x, j) => ({ x: x, y: arr[j] }));
     out.push({ role: "band", data: pts(c.visits_hi), borderWidth: 0, pointRadius: 0, fill: false });
@@ -159,9 +200,11 @@ function datasets(inp) {
 function drawChart(inp) {
   const sets = datasets(inp);
   const xTitle = `Budget, % of ${MODE_WORDS[inp.pricing]}`;
+  const yTitle = `Incremental visits per 1,000 users (95% band), ${DATA.meta.estimators[estimatorOf(DATA, inp)]}`;
   if (CHART) {
     CHART.data.datasets = sets;
     CHART.options.scales.x.title.text = xTitle;
+    CHART.options.scales.y.title.text = yTitle;
     CHART.options.plugins.budgetLine.value = inp.budgetPct;
     CHART.update("none");
     return;
@@ -178,7 +221,7 @@ function drawChart(inp) {
         x: { type: "linear", min: 0, max: 50, title: { display: true, text: xTitle } },
         y: {
           beginAtZero: true,
-          title: { display: true, text: "Incremental visits per 1,000 users (95% band)" },
+          title: { display: true, text: yTitle },
         },
       },
       plugins: {
@@ -207,13 +250,27 @@ function render() {
   document.getElementById("budget-out").textContent = `${fmt(res.budget * 100, 2)}%`;
   document.getElementById("budget-hint").textContent = `Share of ${MODE_WORDS[inp.pricing]}.`;
   const b = res.best;
+  const under = `under ${DATA.meta.estimators[res.estimator]}`;
   const rec = document.getElementById("recommendation");
   rec.innerHTML =
     b.net > 0
-      ? `Highest net value at this budget: <strong>${b.name}</strong>, $${fmt(b.net, 3)} per ` +
-        `1,000 users (point estimate).`
-      : `No policy covers its cost at this budget. The least negative is ` +
+      ? `Highest net value at this budget ${under}: <strong>${b.name}</strong>, ` +
+        `$${fmt(b.net, 3)} per 1,000 users (point estimate).`
+      : `No policy covers its cost at this budget ${under}. The least negative is ` +
         `<strong>${b.name}</strong>, $${fmt(b.net, 3)} per 1,000 users.`;
+  const chk = estimatorCheck(DATA, inp);
+  document.getElementById("sensitivity").innerHTML = chk.sensitive
+    ? "<strong>Estimator-sensitive.</strong> " +
+      chk.flags
+        .map(
+          (f) =>
+            `Under ${DATA.meta.estimators[f.estimator]}, its 95% upper bound ` +
+            `(${fmt(f.bestHi, 2)} incremental visits per 1,000 users) lies below ` +
+            `${DATA.policies[f.other]} (${fmt(f.otherPoint, 2)}).`
+        )
+        .join(" ")
+    : "Not estimator-sensitive at this budget: under every other estimator, its 95% interval " +
+      "reaches every other ranking's estimate.";
   const tbody = document.querySelector("#table tbody");
   tbody.innerHTML = res.rows
     .map(
@@ -242,6 +299,9 @@ function init() {
       document.getElementById("lambda").innerHTML = data.meta.lambdas
         .map((l) => `<option value="${l}">${l}</option>`)
         .join("");
+      document.getElementById("estimator").innerHTML = Object.entries(data.meta.estimators)
+        .map(([k, name]) => `<option value="${k}"${k === data.meta.primary_estimator ? " selected" : ""}>${name}</option>`)
+        .join("");
       document.getElementById("r").innerHTML = data.meta.r
         .map((r) => `<option value="${r}">r = ${r}${r === 1 ? " (none dropped)" : ` (1 in ${r} kept)`}</option>`)
         .join("");
@@ -254,7 +314,7 @@ function init() {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { computeRows, budgetIndex, modeKey };
+  module.exports = { computeRows, estimatorCheck, budgetIndex, modeKey };
 }
 if (typeof document !== "undefined") {
   document.addEventListener("DOMContentLoaded", init);

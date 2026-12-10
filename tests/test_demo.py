@@ -1,7 +1,8 @@
 """The budget planner in docs/: files, vendored library, and the page's numbers.
 
-The page's computation (docs/app.js, computeRows) runs under Node for three input settings
-and must equal a Python recomputation from docs/data/curves.json.
+The page's computation (docs/app.js: computeRows and the estimator check) runs under Node
+for four input settings and must equal a Python recomputation from docs/data/curves.json;
+the curves at the 10% exposure budget must equal the evaluation's results files.
 """
 
 from __future__ import annotations
@@ -30,6 +31,16 @@ SETTINGS = [
         "r": 1,
     },
     {
+        "pricing": "exposure",
+        "lambda": 0.03,
+        "budgetPct": 10,
+        "valuePerVisit": 1.0,
+        "cpm": 5.0,
+        "costPerUser": 0.002,
+        "r": 1,
+        "estimator": "aipw",
+    },
+    {
         "pricing": "user",
         "lambda": 0.01,
         "budgetPct": 5,
@@ -37,6 +48,7 @@ SETTINGS = [
         "cpm": 3.0,
         "costPerUser": 0.004,
         "r": 5,
+        "estimator": "dim",
     },
     {
         "pricing": "mixed",
@@ -46,8 +58,10 @@ SETTINGS = [
         "cpm": 8.0,
         "costPerUser": 0.0,
         "r": 20,
+        "estimator": "htc",
     },
 ]
+ESTIMATORS = ("ht", "dim", "aipw", "htc")
 
 
 def test_vendored_library_matches_recorded_hashes():
@@ -69,22 +83,32 @@ def test_every_file_the_page_loads_exists():
 
 @pytest.mark.skipif(not CURVES.exists(), reason="run scripts/09_export_demo.py first")
 def test_curves_file_shape():
-    assert CURVES.stat().st_size < 2_000_000
+    assert CURVES.stat().st_size < 5_000_000  # the repository's limit for a tracked file
     d = json.loads(CURVES.read_text())
     n = len(d["meta"]["grid"])
     assert n == 200
+    assert tuple(d["meta"]["estimators"]) == ESTIMATORS
+    assert d["meta"]["primary_estimator"] == "ht"
     for mode, by_r in d["curves"].items():
         assert set(by_r) == {str(r) for r in d["meta"]["r"]}, mode
         for curves in by_r.values():
             assert d["meta"]["itt_star"] in curves and "P0" in curves
             for c in curves.values():
-                for k in ("visits", "exp", "vpe"):
-                    assert len(c[k]) == len(c[f"{k}_lo"]) == len(c[f"{k}_hi"]) == n
-                    assert all(
-                        lo <= hi
-                        for lo, hi in zip(c[f"{k}_lo"], c[f"{k}_hi"], strict=True)
-                        if lo is not None and hi is not None
-                    )
+                assert len(c["users"]) == n
+                for est in ESTIMATORS:
+                    e = c[est]
+                    for k in ("visits", "exp", "vpe"):
+                        assert len(e[k]) == len(e[f"{k}_lo"]) == len(e[f"{k}_hi"]) == n
+                        assert all(
+                            lo <= hi
+                            for lo, hi in zip(e[f"{k}_lo"], e[f"{k}_hi"], strict=True)
+                            if lo is not None and hi is not None
+                        )
+
+
+def _estimator(d: dict, inp: dict) -> str:
+    est = inp.get("estimator")
+    return est if est in d["meta"]["estimators"] else d["meta"]["primary_estimator"]
 
 
 def py_rows(d: dict, inp: dict) -> dict:
@@ -99,9 +123,11 @@ def py_rows(d: dict, inp: dict) -> dict:
     i = min(range(len(grid)), key=lambda j: (abs(grid[j] * 100 - inp["budgetPct"]), j))
     c_exp = inp["cpm"] / 1000
     c_user = inp["lambda"] * c_exp if inp["pricing"] == "mixed" else inp["costPerUser"]
+    est = _estimator(d, inp)
     rows = []
-    for pid, c in d["curves"][mk][str(inp["r"])].items():
-        users, exp, visits = c["users"][i], c["exp"][i], c["visits"][i]
+    for pid, c0 in d["curves"][mk][str(inp["r"])].items():
+        c = c0[est]
+        users, exp, visits = c0["users"][i], c["exp"][i], c["visits"][i]
         cost = {"user": c_user * users, "exposure": c_exp * exp}.get(
             inp["pricing"], c_user * users + c_exp * exp
         )
@@ -110,9 +136,41 @@ def py_rows(d: dict, inp: dict) -> dict:
             None if v is None else inp["valuePerVisit"] * v
             for v in (c["vpe"][i], c["vpe_lo"][i], c["vpe_hi"][i])
         ]
-        rows.append({"pid": pid, "net": net, "users": users, "breakEvenCpm": bec})
+        rows.append(
+            {
+                "pid": pid,
+                "net": net,
+                "users": users,
+                "breakEvenCpm": bec,
+                "visits": [visits, c["visits_lo"][i], c["visits_hi"][i]],
+            }
+        )
     rows.sort(key=lambda r: -r["net"])
-    return {"index": i, "rows": rows}
+    return {"index": i, "estimator": est, "rows": rows}
+
+
+def py_check(d: dict, inp: dict) -> dict:
+    """Python version of estimatorCheck in docs/app.js."""
+    res = py_rows(d, inp)
+    best = res["rows"][0]["pid"]
+    flags = []
+    for est in d["meta"]["estimators"]:
+        if est == res["estimator"]:
+            continue
+        rows = py_rows(d, {**inp, "estimator": est})["rows"]
+        hi = next(r for r in rows if r["pid"] == best)["visits"][2]
+        others = [
+            r
+            for r in rows
+            if r["pid"] != best
+            and hi is not None
+            and r["visits"][0] is not None
+            and r["visits"][0] > hi
+        ]
+        if others:
+            top = max(others, key=lambda r: r["visits"][0])
+            flags.append({"estimator": est, "other": top["pid"], "bestHi": hi})
+    return {"best": best, "sensitive": bool(flags), "flags": flags}
 
 
 @pytest.mark.skipif(NODE is None or not CURVES.exists(), reason="needs node and curves.json")
@@ -122,7 +180,8 @@ def test_page_numbers_equal_python_recomputation():
         "const app = require(process.argv[1]);"
         "const data = JSON.parse(require('fs').readFileSync(process.argv[2], 'utf8'));"
         "const settings = JSON.parse(process.argv[3]);"
-        "console.log(JSON.stringify(settings.map((s) => app.computeRows(data, s))));"
+        "console.log(JSON.stringify(settings.map((s) => "
+        "[app.computeRows(data, s), app.estimatorCheck(data, s)])));"
     )
     out = subprocess.run(
         [NODE, "-e", script, str(DOCS / "app.js"), str(CURVES), json.dumps(SETTINGS)],
@@ -132,8 +191,9 @@ def test_page_numbers_equal_python_recomputation():
     ).stdout
     js = json.loads(out)
     d = json.loads(CURVES.read_text())
-    for inp, res in zip(SETTINGS, js, strict=True):
+    for inp, (res, chk) in zip(SETTINGS, js, strict=True):
         py = py_rows(d, inp)
+        assert res["estimator"] == py["estimator"] == inp.get("estimator", "ht")
         assert res["index"] == py["index"]
         assert [r["pid"] for r in res["rows"]] == [r["pid"] for r in py["rows"]]
         assert res["best"]["pid"] == py["rows"][0]["pid"]
@@ -142,6 +202,68 @@ def test_page_numbers_equal_python_recomputation():
             assert a["users"] == pytest.approx(b["users"], rel=1e-12)
             for x, y in zip(a["breakEvenCpm"], b["breakEvenCpm"], strict=True):
                 assert (x is None and y is None) or x == pytest.approx(y, rel=1e-12)
+        pc = py_check(d, inp)
+        assert chk["best"] == pc["best"] and chk["sensitive"] == pc["sensitive"]
+        assert [(f["estimator"], f["other"]) for f in chk["flags"]] == [
+            (f["estimator"], f["other"]) for f in pc["flags"]
+        ]
+        for f, g in zip(chk["flags"], pc["flags"], strict=True):
+            assert f["bestHi"] == pytest.approx(g["bestHi"], rel=1e-12)
+
+
+@pytest.mark.skipif(not CURVES.exists(), reason="run scripts/09_export_demo.py first")
+def test_page_defaults_and_the_page_note_hold_on_the_curves():
+    """The page opens on per-exposure pricing, a 10% budget, r = 1 and HT-design; its note
+    says the baseline and response rankings read several times higher under HT-design than
+    under the other three estimators at r = 1. Both are checked on the exported curves, and
+    the default recommendation, when one of those rankings, must carry the flag."""
+    html = (DOCS / "index.html").read_text()
+    assert re.search(r'<option value="exposure" selected>', html)
+    assert re.search(r'id="budget"[^>]*value="10"', html)
+    d = json.loads(CURVES.read_text())
+    assert d["meta"]["r"][0] == 1 and d["meta"]["primary_estimator"] == "ht"
+    i = py_rows(d, SETTINGS[0])["index"]
+    assert d["meta"]["grid"][i] == pytest.approx(0.1)
+    curves = d["curves"]["b"]["1"]
+    for pid in ("P1", "P3"):
+        for est in ("dim", "aipw", "htc"):
+            assert curves[pid]["ht"]["visits"][i] >= 2.5 * curves[pid][est]["visits"][i]
+    best = py_rows(d, SETTINGS[0])["rows"][0]["pid"]
+    if best in ("P1", "P3"):
+        assert py_check(d, SETTINGS[0])["sensitive"]
+
+
+def _close(a, b) -> bool:
+    """The export keeps four significant digits (scripts/09_export_demo.py, ``_r``)."""
+    return a == float(f"{b:.4g}")
+
+
+@pytest.mark.skipif(not CURVES.exists(), reason="run scripts/09_export_demo.py first")
+def test_curves_at_the_ten_percent_exposure_budget_equal_the_evaluation_results():
+    """Same sets, same estimators: the demo's point values at the 10% exposure budget equal
+    results/bootstrap_ci.json (r = 1, sets planned with ê) and results/r2.json (r = 5 and 20,
+    sets planned with e_r), to the four significant digits the export keeps."""
+    d = json.loads(CURVES.read_text())
+    i = d["meta"]["grid"].index(0.1)
+    boot = json.loads((ROOT / "results" / "bootstrap_ci.json").read_text())["policies"]
+    r2 = json.loads((ROOT / "results" / "r2.json").read_text())["by_r"]
+    checked = 0
+    for r in d["meta"]["r"]:
+        src = boot if r == 1 else r2[str(r)]["policies"]
+        for pid, c in d["curves"]["b"][str(r)].items():
+            if pid not in src:
+                continue
+            for est in ESTIMATORS:
+                ref = src[pid]["per_exposure_budget"][est]["0.1"]
+                assert _close(c[est]["visits"][i], ref["value_per_1000_users"]["point"]), (
+                    r,
+                    pid,
+                    est,
+                )
+                assert _close(c[est]["vpe"][i], ref["vpe"]["point"]), (r, pid, est)
+                assert _close(c["users"][i], 1000 * ref["share_of_users"]["point"]), (r, pid)
+                checked += 1
+    assert checked >= 3 * 6 * len(ESTIMATORS)
 
 
 def _export_module():

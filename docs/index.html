@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Budget planner: exposure-aware uplift on Criteo's uplift data</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -11,7 +12,13 @@
   <h1>Budget planner</h1>
   <p class="lede">Which targeting policy gives the most net value for a budget, when you pay per
     targeted user, per paid exposure, or both? Estimates come from the evaluation set of Criteo's
-    uplift data (HT-design, with 95% bootstrap intervals).</p>
+    uplift data, with 95% bootstrap intervals, under the estimator you choose (HT-design, the
+    pre-registered primary, by default).</p>
+  <p class="note">Rankings that pick few, highly reached users (the baseline and response
+    rankings, and the best uplift model) read much higher under HT-design than under DiM, AIPW-p&#770;
+    or the R2(c) correction when no non-visitor is assumed dropped (r = 1). Which reading is right
+    depends on the sampling rate Criteo withheld, so the page flags a recommendation that another
+    estimator contradicts.</p>
 
   <form class="controls" id="controls" onsubmit="return false">
     <div>
@@ -46,6 +53,12 @@
       <input type="number" id="cpu" min="0" step="0.001" value="0.002">
     </div>
     <div>
+      <label for="estimator">Estimator of incremental visits</label>
+      <select id="estimator"></select>
+      <span class="hint">HT-design is the pre-registered primary; the others are its robustness
+        checks.</span>
+    </div>
+    <div>
       <label for="r">Assumed non-visitor sampling</label>
       <select id="r"></select>
       <span class="hint">r = weight of each released non-visitor (1 / share Criteo kept, which it
@@ -54,6 +67,7 @@
   </form>
 
   <p class="recommendation" id="recommendation" aria-live="polite"></p>
+  <p class="note" id="sensitivity" aria-live="polite"></p>
 
   <div class="chart-wrap"><canvas id="chart" aria-label="Incremental visits by budget for each policy" role="img"></canvas></div>
   <p class="note" id="chart-note"></p>
