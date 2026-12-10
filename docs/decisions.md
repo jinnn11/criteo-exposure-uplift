@@ -433,3 +433,42 @@ A review of the Step 4 draft raised eleven issues: two important (the H1 robustn
 - **Outputs.** Net value = value per visit × incremental visits − cost, per 1,000 users, at point estimates (the page shows the intervals of visits, exposures and VPE, not of net value, which would need the replicates). Break-even CPM = value per visit × VPE, with the VPE interval. The input defaults ($1 per visit, $5 CPM, $0.002 per user) are placeholders, not estimates.
 - **Chart library.** Chart.js 4.6.3, UMD build, byte-identical to `package/dist/chart.umd.min.js` in the official release asset; the copy used was one already checked against that asset and the npm integrity hash, so nothing new was downloaded. `docs/vendor/README.md` records the SHA-256 of both vendored files and `tests/test_demo.py` checks them.
 - **Checks without a browser.** `tests/test_demo.py` runs `node --check` on `docs/app.js`, checks that every file the page loads exists and that `curves.json` parses with the expected shape, and runs the page's `computeRows` under Node for three input settings (per-exposure pricing at 10% and r = 1, per-user pricing at 5% and r = 5, mixed pricing with λ = 0.1 at 20% and r = 20), comparing the policy order, net values and break-even CPMs with a Python recomputation from `curves.json`.
+
+## Step 6: README, reports, reproduction and tests
+
+### A fresh data/ directory runs the whole pipeline (ac72ca9)
+
+- On a fresh clone, `make evaluate` stopped with "scored more than once": the committed `results/manifest.json` already held this repository's scoring event, and the clone added its own. Creating the grouped split in a data/ directory that has none now moves the earlier run's scoring and evaluation records to `manifest.json` → `previous_runs` (`ceu.provenance.archive_previous_run`), so the one-time-scoring check counts the current run's events only. The archived records are kept unchanged. A re-score in the same data/ directory keeps the split, so it still adds a second scoring event and evaluation still refuses to run.
+
+### make all, make fresh-check and the timing run (4e181a8, 3204015)
+
+- `make all` now starts with `make data`, so a clone builds everything from an empty data/ directory.
+- `make fresh-check` (`scripts/fresh_check.py`) runs the CI steps locally: it clones the committed HEAD into a temporary directory, installs the locked environment (`uv sync --frozen`) and runs ruff and the CI suite, as `.github/workflows/ci.yml` does.
+- `scripts/time_make_all.py` expands `make all` into its targets from the Makefile's prerequisites and runs them one at a time, recording each target's wall-clock seconds, the load average before and after, the size of data/ after it and the hardware. A run can stop after a target and resume from the next one, so it can be done in parts. The times are per target with no other pipeline step running; other work on the same laptop was not stopped, and the load averages record it.
+
+### Comparing a fresh clone with the repository (`scripts/compare_fresh_run.py`)
+
+- Every results/*.json of the clone is compared with this repository's value by value (exact equality, NaN equal to NaN). A difference counts as a runtime field only when its path passes through a key that records when, how long or from which commit something ran, or a run log (`RUNTIME_KEYS`); every other difference is listed with both values. `results/robustness/summary.md` and the generated reports are compared line by line against their versions at the commit the clone was made from, since later edits here are not part of the check.
+- `results/reproduction.json` and `results/test_coverage.json` are skipped: `make all` writes neither.
+- The README's runtime and hardware come only from `results/reproduction.json`.
+
+### Line coverage without a new dependency (`scripts/line_coverage.py`)
+
+- Measured with Python 3.12's `sys.monitoring`, so the lock file did not change for a coverage package. A file's executable lines are the line numbers of every code object compiled from it; code run in subprocesses is not seen.
+- Two labelled runs sit side by side in `results/test_coverage.json`: `fast` (the CI suite) and `all` (including the slow tests on the downloaded file), with outcomes counted separately for slow and other tests. Both give the same lines of `src/ceu`; a run of the contract tests alone confirmed the tool sees the lines slow tests execute, so they reach nothing the CI suite misses. The pipeline scripts are run by `make all`, not by unit tests, and their coverage is low by design.
+
+### README generated from results, every number traced (`src/ceu/readme_report.py`, `tests/test_readme_numbers.py`)
+
+- Each generated section is written from results/*.json, and each number it writes is recorded with the results keys it came from, how they were combined (a value, a minimum, a maximum, a count, a largest absolute value, one minus a value) and its format. Keys whose names contain "/" are escaped as in JSON Pointer.
+- `tests/test_readme_numbers.py` checks that README.md is what the generator writes, re-reads every recorded key from disk with its own JSON walk and compares the re-formatted value with the text, fails on any number in a generated section that has no record, and fails on any number in the hand-written prose outside a short allowlist (years, arXiv identifiers, the Python and license versions, the hash's name, the names Figure 1 and Result 0 to 2, and the fixed settings 1,000, 95%, 10% and 0). Numbers inside code spans and code blocks are commands, paths or hashes and are not read. Two tests plant numbers by hand and check that the checks catch them. A sync test alone would not catch a number typed into the generator.
+- Result 0 reports the pre-registered quote and its reading verbatim, with the same context as RESULTS.md, and says that the simulation does not show HT-design beating DiM on the released file. Text whose truth depends on the results (that every simulated cell biased the adjustment low, that the R10 values all lie within the planned band, that every test passed) is chosen by the generator from the results, with a fallback wording when it fails.
+- Figure 1 sits after the headline results with a two-sentence caption.
+
+### RESULTS.md and DATA.md finished
+
+- RESULTS.md lost its "Draft" label and gained generated sections from `ceu.robustness_report`: the robustness summary table with the cells that differ from the primary reading, tables for R1, R3, R5, R6, R7 and R9, the R8 best rankings, S1, S2, S4, the figure list, and reproduction and tests. Replicate counts are read from each results file. S4's deciles run from the highest score down, as `s4_calibration.json` says, and the section counts the deciles whose mean prediction lies above, inside or below the HT-design interval.
+- DATA.md gained a generated section on duplicated feature vectors: who sits in them, what keep-first deduplication on all columns does to the arms and the lift, how much a float32 cast adds, and what R3 changes, with A6's reading.
+
+### Claims checked against the numbers
+
+- README.md, RESULTS.md, DATA.md, the figure captions and the demo text were read against the results files. Fixes: the non-visitor reading of Criteo's negative sampling is called an assumption in the Figure 1 caption, the caveats and the HT-design rationale (the cause of the design-level imbalance cannot be identified from the file); the model list names the logistic regression that cross-checks the design propensity instead of saying LightGBM throughout; the simulation sentence names AIPW-p̂, the estimator it checks; R9's AIPW is the version with the true nuisances; R10 gives the count of compared values and the largest difference beside the planned band; the H2 text gives the reach of ITT*'s set; the coverage sentence says when both suites cover the same lines. The demo's replicate count (500) and Chart.js version match their sources.
