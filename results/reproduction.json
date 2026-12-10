@@ -1,0 +1,636 @@
+{
+  "description": "A fresh clone of this repository ran every target of `make all` from an empty data/ directory, one target at a time (scripts/time_make_all.py); its results/*.json were then compared value by value with this repository's (scripts/compare_fresh_run.py), as committed at compared_against_commit. Runtime fields are times, durations, commit hashes and run logs (runtime_keys); a file hash counts with them only when it is, in both trees, the SHA-256 of a compared file whose own differences are runtime fields only (hashed_files). changed_after_clone lists the results files committed here after compared_against_commit, which the clone did not check.",
+  "compared_utc": "2026-12-10T17:26:21Z",
+  "clone_head": "320401533bdf511cf31befec5c9cab82133a8915",
+  "compared_against_commit": "320401533bdf511cf31befec5c9cab82133a8915",
+  "runtime_keys": [
+    "_meta",
+    "archived_utc",
+    "evaluation_code_commit",
+    "events",
+    "finished_utc",
+    "fit_seconds_mean",
+    "git_changed_paths",
+    "git_dirty",
+    "git_head",
+    "previous_runs",
+    "scored_utc",
+    "scoring_events",
+    "seconds",
+    "selection_itt_written_utc",
+    "selection_tau_written_utc",
+    "started_utc",
+    "written_utc"
+  ],
+  "runtime": {
+    "hardware": {
+      "cpu": "Apple M3 Pro",
+      "logical_cpus": 11,
+      "performance_cores": "5",
+      "efficiency_cores": "6",
+      "memory_gb": 18.0,
+      "os": "Darwin 25.6.0 (26.6.2)",
+      "machine": "arm64",
+      "thread_cap": 5
+    },
+    "targets_in_order": [
+      "data",
+      "audit-file",
+      "sim",
+      "fit",
+      "select",
+      "score",
+      "evaluate",
+      "robust-r6",
+      "robust",
+      "figures",
+      "demo",
+      "report"
+    ],
+    "completed": true,
+    "failed_attempts": [],
+    "per_target": [
+      {
+        "target": "data",
+        "seconds": 61.9,
+        "started_utc": "2026-12-10T10:02:48Z",
+        "finished_utc": "2026-12-10T10:03:50Z",
+        "load_average_start": [
+          4.0009765625,
+          4.3369140625,
+          4.91943359375
+        ],
+        "load_average_end": [
+          5.1201171875,
+          4.60498046875,
+          4.978515625
+        ],
+        "data_gb_after": 0.906
+      },
+      {
+        "target": "audit-file",
+        "seconds": 2551.1,
+        "started_utc": "2026-12-10T10:03:50Z",
+        "finished_utc": "2026-12-10T10:46:21Z",
+        "load_average_start": [
+          5.1201171875,
+          4.60498046875,
+          4.978515625
+        ],
+        "load_average_end": [
+          2.87890625,
+          3.3193359375,
+          3.93408203125
+        ],
+        "data_gb_after": 4.385
+      },
+      {
+        "target": "sim",
+        "seconds": 11033.8,
+        "started_utc": "2026-12-10T10:46:28Z",
+        "finished_utc": "2026-12-10T13:50:22Z",
+        "load_average_start": [
+          2.72802734375,
+          3.28076171875,
+          3.91650390625
+        ],
+        "load_average_end": [
+          6.46826171875,
+          7.2548828125,
+          7.3154296875
+        ],
+        "data_gb_after": 4.385
+      },
+      {
+        "target": "fit",
+        "seconds": 706.5,
+        "started_utc": "2026-12-10T13:50:22Z",
+        "finished_utc": "2026-12-10T14:02:08Z",
+        "load_average_start": [
+          6.46826171875,
+          7.2548828125,
+          7.3154296875
+        ],
+        "load_average_end": [
+          8.26953125,
+          7.8671875,
+          7.49658203125
+        ],
+        "data_gb_after": 4.925
+      },
+      {
+        "target": "select",
+        "seconds": 108.7,
+        "started_utc": "2026-12-10T14:02:08Z",
+        "finished_utc": "2026-12-10T14:03:57Z",
+        "load_average_start": [
+          8.26953125,
+          7.8671875,
+          7.49658203125
+        ],
+        "load_average_end": [
+          6.37548828125,
+          7.3798828125,
+          7.3525390625
+        ],
+        "data_gb_after": 4.978
+      },
+      {
+        "target": "score",
+        "seconds": 117.9,
+        "started_utc": "2026-12-10T14:03:57Z",
+        "finished_utc": "2026-12-10T14:05:55Z",
+        "load_average_start": [
+          6.37548828125,
+          7.3798828125,
+          7.3525390625
+        ],
+        "load_average_end": [
+          8.8369140625,
+          7.9931640625,
+          7.5947265625
+        ],
+        "data_gb_after": 5.362
+      },
+      {
+        "target": "evaluate",
+        "seconds": 1267.4,
+        "started_utc": "2026-12-10T14:05:55Z",
+        "finished_utc": "2026-12-10T14:27:02Z",
+        "load_average_start": [
+          8.8369140625,
+          7.9931640625,
+          7.5947265625
+        ],
+        "load_average_end": [
+          6.271484375,
+          6.25390625,
+          6.75244140625
+        ],
+        "data_gb_after": 6.146
+      },
+      {
+        "target": "robust-r6",
+        "seconds": 1040.5,
+        "started_utc": "2026-12-10T14:27:02Z",
+        "finished_utc": "2026-12-10T14:44:23Z",
+        "load_average_start": [
+          6.271484375,
+          6.25390625,
+          6.75244140625
+        ],
+        "load_average_end": [
+          5.24755859375,
+          5.888671875,
+          6.65966796875
+        ],
+        "data_gb_after": 6.631
+      },
+      {
+        "target": "robust",
+        "seconds": 520.4,
+        "started_utc": "2026-12-10T14:44:23Z",
+        "finished_utc": "2026-12-10T14:53:03Z",
+        "load_average_start": [
+          5.24755859375,
+          5.888671875,
+          6.65966796875
+        ],
+        "load_average_end": [
+          3.2763671875,
+          3.30859375,
+          4.7998046875
+        ],
+        "data_gb_after": 6.937
+      },
+      {
+        "target": "figures",
+        "seconds": 7.7,
+        "started_utc": "2026-12-10T14:53:03Z",
+        "finished_utc": "2026-12-10T14:53:11Z",
+        "load_average_start": [
+          3.2763671875,
+          3.30859375,
+          4.7998046875
+        ],
+        "load_average_end": [
+          2.92578125,
+          3.23193359375,
+          4.7548828125
+        ],
+        "data_gb_after": 6.937
+      },
+      {
+        "target": "demo",
+        "seconds": 110.6,
+        "started_utc": "2026-12-10T14:53:11Z",
+        "finished_utc": "2026-12-10T14:55:01Z",
+        "load_average_start": [
+          2.92578125,
+          3.23193359375,
+          4.7548828125
+        ],
+        "load_average_end": [
+          1.6806640625,
+          2.68017578125,
+          4.35009765625
+        ],
+        "data_gb_after": 7.251
+      },
+      {
+        "target": "report",
+        "seconds": 0.2,
+        "started_utc": "2026-12-10T14:55:01Z",
+        "finished_utc": "2026-12-10T14:55:02Z",
+        "load_average_start": [
+          1.6806640625,
+          2.68017578125,
+          4.35009765625
+        ],
+        "load_average_end": [
+          1.6806640625,
+          2.68017578125,
+          4.35009765625
+        ],
+        "data_gb_after": 7.251
+      }
+    ],
+    "total_seconds": 17526.7,
+    "first_start_utc": "2026-12-10T10:02:48Z",
+    "last_finish_utc": "2026-12-10T14:55:02Z",
+    "largest_data_gb_after_a_target": 7.251
+  },
+  "json_files": {
+    "docs/data/curves.json": {
+      "status": "runtime fields only",
+      "runtime_paths_differing": 1,
+      "runtime_keys_differing": [
+        "git_head"
+      ],
+      "hash_paths_differing": [],
+      "other_paths_differing": []
+    },
+    "results/audit.json": {
+      "status": "runtime fields only",
+      "runtime_paths_differing": 26,
+      "runtime_keys_differing": [
+        "_meta",
+        "seconds",
+        "written_utc"
+      ],
+      "hash_paths_differing": [],
+      "other_paths_differing": []
+    },
+    "results/bootstrap_ci.json": {
+      "status": "identical",
+      "runtime_paths_differing": 0,
+      "runtime_keys_differing": [],
+      "hash_paths_differing": [],
+      "other_paths_differing": []
+    },
+    "results/contract.json": {
+      "status": "identical",
+      "runtime_paths_differing": 0,
+      "runtime_keys_differing": [],
+      "hash_paths_differing": [],
+      "other_paths_differing": []
+    },
+    "results/eval_nuisances.json": {
+      "status": "identical",
+      "runtime_paths_differing": 0,
+      "runtime_keys_differing": [],
+      "hash_paths_differing": [],
+      "other_paths_differing": []
+    },
+    "results/headline.json": {
+      "status": "runtime fields and file hashes only",
+      "runtime_paths_differing": 4,
+      "runtime_keys_differing": [
+        "evaluation_code_commit",
+        "scored_utc",
+        "selection_itt_written_utc",
+        "selection_tau_written_utc"
+      ],
+      "hash_paths_differing": [
+        {
+          "path": "provenance/inputs_verified/selection_sha256",
+          "sha256_of": "results/selection.json"
+        }
+      ],
+      "other_paths_differing": []
+    },
+    "results/learners.json": {
+      "status": "runtime fields only",
+      "runtime_paths_differing": 17,
+      "runtime_keys_differing": [
+        "_meta",
+        "seconds",
+        "written_utc"
+      ],
+      "hash_paths_differing": [],
+      "other_paths_differing": []
+    },
+    "results/manifest.json": {
+      "status": "runtime fields and file hashes only",
+      "runtime_paths_differing": 8,
+      "runtime_keys_differing": [
+        "_meta",
+        "events",
+        "git_changed_paths",
+        "git_dirty",
+        "git_head",
+        "previous_runs",
+        "scoring_events",
+        "written_utc"
+      ],
+      "hash_paths_differing": [
+        {
+          "path": "evaluation_scores/selection_sha256",
+          "sha256_of": "results/selection.json"
+        }
+      ],
+      "other_paths_differing": []
+    },
+    "results/nuisances.json": {
+      "status": "runtime fields only",
+      "runtime_paths_differing": 16,
+      "runtime_keys_differing": [
+        "_meta",
+        "seconds",
+        "written_utc"
+      ],
+      "hash_paths_differing": [],
+      "other_paths_differing": []
+    },
+    "results/pipeline_sim.json": {
+      "status": "runtime fields only",
+      "runtime_paths_differing": 24,
+      "runtime_keys_differing": [
+        "_meta",
+        "fit_seconds_mean",
+        "written_utc"
+      ],
+      "hash_paths_differing": [],
+      "other_paths_differing": []
+    },
+    "results/r2.json": {
+      "status": "identical",
+      "runtime_paths_differing": 0,
+      "runtime_keys_differing": [],
+      "hash_paths_differing": [],
+      "other_paths_differing": []
+    },
+    "results/replication_fl.json": {
+      "status": "identical",
+      "runtime_paths_differing": 0,
+      "runtime_keys_differing": [],
+      "hash_paths_differing": [],
+      "other_paths_differing": []
+    },
+    "results/robustness/r1_estimators.json": {
+      "status": "runtime fields and file hashes only",
+      "runtime_paths_differing": 5,
+      "runtime_keys_differing": [
+        "git_changed_paths",
+        "git_head",
+        "scored_utc",
+        "selection_itt_written_utc",
+        "selection_tau_written_utc"
+      ],
+      "hash_paths_differing": [
+        {
+          "path": "provenance/inputs_verified/selection_sha256",
+          "sha256_of": "results/selection.json"
+        }
+      ],
+      "other_paths_differing": []
+    },
+    "results/robustness/r3_duplicates.json": {
+      "status": "runtime fields and file hashes only",
+      "runtime_paths_differing": 5,
+      "runtime_keys_differing": [
+        "git_changed_paths",
+        "git_head",
+        "scored_utc",
+        "selection_itt_written_utc",
+        "selection_tau_written_utc"
+      ],
+      "hash_paths_differing": [
+        {
+          "path": "provenance/inputs_verified/selection_sha256",
+          "sha256_of": "results/selection.json"
+        }
+      ],
+      "other_paths_differing": []
+    },
+    "results/robustness/r5_tau_learners.json": {
+      "status": "runtime fields and file hashes only",
+      "runtime_paths_differing": 5,
+      "runtime_keys_differing": [
+        "git_changed_paths",
+        "git_head",
+        "scored_utc",
+        "selection_itt_written_utc",
+        "selection_tau_written_utc"
+      ],
+      "hash_paths_differing": [
+        {
+          "path": "provenance/inputs_verified/selection_sha256",
+          "sha256_of": "results/selection.json"
+        }
+      ],
+      "other_paths_differing": []
+    },
+    "results/robustness/r6_split_seed1.json": {
+      "status": "runtime fields only",
+      "runtime_paths_differing": 4,
+      "runtime_keys_differing": [
+        "git_changed_paths",
+        "git_dirty",
+        "git_head",
+        "seconds"
+      ],
+      "hash_paths_differing": [],
+      "other_paths_differing": []
+    },
+    "results/robustness/r6_split_seed2.json": {
+      "status": "runtime fields only",
+      "runtime_paths_differing": 3,
+      "runtime_keys_differing": [
+        "git_changed_paths",
+        "git_head",
+        "seconds"
+      ],
+      "hash_paths_differing": [],
+      "other_paths_differing": []
+    },
+    "results/robustness/r7_conversions.json": {
+      "status": "runtime fields and file hashes only",
+      "runtime_paths_differing": 5,
+      "runtime_keys_differing": [
+        "git_changed_paths",
+        "git_head",
+        "scored_utc",
+        "selection_itt_written_utc",
+        "selection_tau_written_utc"
+      ],
+      "hash_paths_differing": [
+        {
+          "path": "provenance/inputs_verified/selection_sha256",
+          "sha256_of": "results/selection.json"
+        }
+      ],
+      "other_paths_differing": []
+    },
+    "results/robustness/r8_lambda_sweep.json": {
+      "status": "runtime fields and file hashes only",
+      "runtime_paths_differing": 5,
+      "runtime_keys_differing": [
+        "git_changed_paths",
+        "git_head",
+        "scored_utc",
+        "selection_itt_written_utc",
+        "selection_tau_written_utc"
+      ],
+      "hash_paths_differing": [
+        {
+          "path": "provenance/inputs_verified/selection_sha256",
+          "sha256_of": "results/selection.json"
+        }
+      ],
+      "other_paths_differing": []
+    },
+    "results/robustness/r9_policy_simulation.json": {
+      "status": "runtime fields only",
+      "runtime_paths_differing": 3,
+      "runtime_keys_differing": [
+        "git_changed_paths",
+        "git_dirty",
+        "git_head"
+      ],
+      "hash_paths_differing": [],
+      "other_paths_differing": []
+    },
+    "results/robustness/s4_calibration.json": {
+      "status": "runtime fields and file hashes only",
+      "runtime_paths_differing": 5,
+      "runtime_keys_differing": [
+        "git_changed_paths",
+        "git_head",
+        "scored_utc",
+        "selection_itt_written_utc",
+        "selection_tau_written_utc"
+      ],
+      "hash_paths_differing": [
+        {
+          "path": "provenance/inputs_verified/selection_sha256",
+          "sha256_of": "results/selection.json"
+        }
+      ],
+      "other_paths_differing": []
+    },
+    "results/robustness/summary.json": {
+      "status": "runtime fields and file hashes only",
+      "runtime_paths_differing": 5,
+      "runtime_keys_differing": [
+        "git_changed_paths",
+        "git_head",
+        "scored_utc",
+        "selection_itt_written_utc",
+        "selection_tau_written_utc"
+      ],
+      "hash_paths_differing": [
+        {
+          "path": "provenance/inputs_verified/selection_sha256",
+          "sha256_of": "results/selection.json"
+        }
+      ],
+      "other_paths_differing": []
+    },
+    "results/selection.json": {
+      "status": "runtime fields only",
+      "runtime_paths_differing": 2,
+      "runtime_keys_differing": [
+        "written_utc"
+      ],
+      "hash_paths_differing": [],
+      "other_paths_differing": []
+    },
+    "results/splits.json": {
+      "status": "identical",
+      "runtime_paths_differing": 0,
+      "runtime_keys_differing": [],
+      "hash_paths_differing": [],
+      "other_paths_differing": []
+    },
+    "results/validation.json": {
+      "status": "runtime fields only",
+      "runtime_paths_differing": 1,
+      "runtime_keys_differing": [
+        "written_utc"
+      ],
+      "hash_paths_differing": [],
+      "other_paths_differing": []
+    }
+  },
+  "json_summary": {
+    "files_compared": 25,
+    "identical": 6,
+    "runtime fields only": 10,
+    "runtime fields and file hashes only": 9
+  },
+  "hashed_files": [
+    "results/selection.json"
+  ],
+  "text_files": {
+    "results/robustness/summary.md": {
+      "identical": true,
+      "lines_repository": 22,
+      "lines_clone": 22,
+      "lines_differing": [],
+      "lines_with_other_numbers_differing": 0
+    },
+    "README.md": {
+      "identical": true,
+      "lines_repository": 41,
+      "lines_clone": 41,
+      "lines_differing": [],
+      "lines_with_other_numbers_differing": 0
+    },
+    "RESULTS.md": {
+      "identical": false,
+      "lines_repository": 369,
+      "lines_clone": 369,
+      "lines_differing": [
+        {
+          "line": 11,
+          "repository": "- Order of events, from times and hashes recorded when each step ran (not file times): ITT* selected at 2026-12-10T02:53:28Z, τc* selected at 2026-12-10T02:54:42Z, evaluation set scored once at 2026-1",
+          "clone": "- Order of events, from times and hashes recorded when each step ran (not file times): ITT* selected at 2026-12-10T14:02:16Z, τc* selected at 2026-12-10T14:03:07Z, evaluation set scored once at 2026-1",
+          "same_numbers_apart_from_times_and_hashes": true
+        }
+      ],
+      "lines_with_other_numbers_differing": 0
+    },
+    "DATA.md": {
+      "identical": true,
+      "lines_repository": 122,
+      "lines_clone": 122,
+      "lines_differing": [],
+      "lines_with_other_numbers_differing": 0
+    }
+  },
+  "changed_after_clone": {
+    "head": "168b050dc36f19f0806008df89bf9b4fefeab981",
+    "files": {
+      "docs/data/curves.json": "values changed",
+      "results/robustness/r1_estimators.json": "values changed",
+      "results/robustness/r3_duplicates.json": "runtime fields only",
+      "results/robustness/r5_tau_learners.json": "runtime fields only",
+      "results/robustness/r7_conversions.json": "runtime fields only",
+      "results/robustness/r8_lambda_sweep.json": "runtime fields only",
+      "results/robustness/r9_policy_simulation.json": "runtime fields only",
+      "results/robustness/s4_calibration.json": "runtime fields only",
+      "results/robustness/summary.json": "values changed"
+    }
+  }
+}

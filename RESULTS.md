@@ -562,7 +562,30 @@ Every figure is drawn by `scripts/08_figures.py` from `results/*.json` only.
 ## Reproduction and tests
 
 <!-- BEGIN GENERATED: reproduction -->
-The timing run of `make all` on a fresh clone has not been recorded yet (`results/reproduction.json`).
+A fresh clone (commit `3204015`) ran every target of `make all` in order from an empty `data/` directory and finished: 17,526.7 s, or 292 min (4.9 hours), on an Apple M3 Pro (11 cores: 5 performance, 6 efficiency; 18 GB; Darwin 25.6.0 (26.6.2)), capped at 5 threads. Another long job shared the laptop during the run, so the times include contention; the table gives the one-minute load average when each target started and ended.
+
+| Target | Seconds | Minutes | Load average, start → end | Size of `data/` after it (GB) |
+|---|---|---|---|---|
+| `data` | 61.9 | 1.0 | 4.0 → 5.1 | 0.9 |
+| `audit-file` | 2,551.1 | 42.5 | 5.1 → 2.9 | 4.4 |
+| `sim` | 11,033.8 | 183.9 | 2.7 → 6.5 | 4.4 |
+| `fit` | 706.5 | 11.8 | 6.5 → 8.3 | 4.9 |
+| `select` | 108.7 | 1.8 | 8.3 → 6.4 | 5.0 |
+| `score` | 117.9 | 2.0 | 6.4 → 8.8 | 5.4 |
+| `evaluate` | 1,267.4 | 21.1 | 8.8 → 6.3 | 6.1 |
+| `robust-r6` | 1,040.5 | 17.3 | 6.3 → 5.2 | 6.6 |
+| `robust` | 520.4 | 8.7 | 5.2 → 3.3 | 6.9 |
+| `figures` | 7.7 | 0.1 | 3.3 → 2.9 | 6.9 |
+| `demo` | 110.6 | 1.8 | 2.9 → 1.7 | 7.3 |
+| `report` | 0.2 | 0.0 | 1.7 → 1.7 | 7.3 |
+
+Its 25 `results/*.json` files, compared value by value with this repository's as committed at `3204015`: 6 identical, 10 differing only in runtime fields, 9 differing only in runtime fields and in the SHA-256 they record of a file whose own differences are runtime fields only. Runtime fields are times, durations, commit hashes and run logs; the recorded hashes that differ are those of `results/selection.json`, and each was checked against that file in both trees. No value differs outside them.
+
+Its regenerated reports against the versions committed at the clone's commit: results/robustness/summary.md identical; README.md identical; RESULTS.md differs in 1 line (line 11; the same numbers apart from recorded times and hashes); DATA.md identical.
+
+Committed here after `3204015`: 3 results files changed in value (`docs/data/curves.json`, `results/robustness/r1_estimators.json`, `results/robustness/summary.json`) and 6 in runtime fields only. These were re-run from committed code in this repository, not on the clone (commits in `docs/decisions.md`).
 
 Tests: 212 passed under the full suite (173 in the CI suite on synthetic data, 39 on the downloaded file), 0 failed. Line coverage of `src/ceu`: 88.6% (full suite), 88.6% (CI suite). Source: `results/test_coverage.json`.
+
+Source: `results/reproduction.json`.
 <!-- END GENERATED: reproduction -->

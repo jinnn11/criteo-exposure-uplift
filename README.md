@@ -183,7 +183,11 @@ make fresh-check  # CI's steps on a fresh clone of HEAD
 `make all` downloads the file from Criteo's Hugging Face copy, checks its SHA-256 and builds everything from an empty `data/` directory; `make help` lists the single steps. Python 3.12 with uv; CPU only.
 
 <!-- BEGIN GENERATED: reproduce -->
-The timing run of `make all` on a fresh clone has not been recorded yet (`results/reproduction.json`).
+On a fresh clone of this repository at commit `3204015`, every target of `make all` ran in order from an empty `data/` directory and finished: 17,526.7 seconds of wall-clock time (292 min, 4.9 hours) on an Apple M3 Pro laptop with 11 cores and 18 GB of memory, capped at 5 threads. Seconds per target: `data` 61.9, `audit-file` 2,551.1, `sim` 11,033.8, `fit` 706.5, `select` 108.7, `score` 117.9, `evaluate` 1,267.4, `robust-r6` 1,040.5, `robust` 520.4, `figures` 7.7, `demo` 110.6, `report` 0.2. Another long job shared the laptop during the run, so these times include contention: the one-minute load average, read when each target started and ended, ranged from 1.7 to 8.8, while this run's compute libraries were capped at 5 threads. The largest size of `data/` after a target was 7.3 GB.
+
+All 25 results files of the fresh run matched this repository's as committed at that commit: 6 identical, 10 differing only in runtime fields (times, durations, commit hashes and run logs) and 9 differing only in runtime fields and in the file hash they record for `results/selection.json`, a file whose own differences are runtime fields only. Against the versions committed at that commit, the regenerated `results/robustness/summary.md`, README.md and DATA.md were identical and RESULTS.md differed in 1 line, with the same numbers apart from recorded times and hashes. After that commit, 3 results files changed in value in this repository (`docs/data/curves.json`, `results/robustness/r1_estimators.json` and `results/robustness/summary.json`); they were re-run from committed code here, not on the clone, and the commits are listed in `docs/decisions.md`.
+
+Source: `results/reproduction.json`.
 <!-- END GENERATED: reproduce -->
 
 ## Demo
