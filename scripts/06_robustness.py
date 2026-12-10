@@ -972,16 +972,23 @@ def part_summary(cfg) -> None:
             c[rid] = compare(primary[rid], h1_signs(r3[ps]["h1"][p]["ht"][k]))
         c["h2_G10"] = compare(primary["h2_G10"], {"g10": r3[ps]["h2"]["ht"]["g10_ci_sign"]})
         cols[nm] = c
-    r5s = [
-        compare(primary["h2_G10"], {"g10": r5["by_learner"][p]["g10_ci_sign"]["ht"]})
+    # The floors and DR-Wald are separate columns: when the floors select the same sets as
+    # τc* at every exposure budget (results/validation.json → diagnostics), their check
+    # cannot differ from the primary reading, and the label says so.
+    r5_g = {
+        p: compare(primary["h2_G10"], {"g10": r5["by_learner"][p]["g10_ci_sign"]["ht"]})
         for p in ("P9_f1", "P9_f5", "P10")
-    ]
-    cols["R5 floors 1% and 5%, DR-Wald"] = {
-        **{rid: compare(primary[rid], None) for rid, *_ in H1_ROWS},
-        "h2_G10": r5s[0]
-        if all(x["holds"] for x in r5s)
-        else next(x for x in r5s if not x["holds"]),
     }
+    floors = [r5_g["P9_f1"], r5_g["P9_f5"]]
+    same = read_json(RESULTS / "validation.json")["diagnostics"].get(
+        "p9_floors_select_identical_sets_at_every_exposure_budget"
+    )
+    no_h1 = {rid: compare(primary[rid], None) for rid, *_ in H1_ROWS}
+    cols["R5 floors 1% and 5%" + (" (identical sets)" if same else "")] = {
+        **no_h1,
+        "h2_G10": next((x for x in floors if not x["holds"]), floors[0]),
+    }
+    cols["R5 DR-Wald"] = {**no_h1, "h2_G10": r5_g["P10"]}
     for f in seeds:
         s = read_json(f)
         c = {}
