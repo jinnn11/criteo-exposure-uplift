@@ -262,3 +262,66 @@ A review of Steps 1 to 3 raised ten issues: three important (the Result 0 text i
 - **Issue 4:** the t interval stays in `results/pipeline_sim.json` (the pre-registration asks for Monte Carlo CIs), labelled and unquoted; more replications were not run (about 3.7 minutes each, so 10 per cell would add about 4 hours per grid).
 - **Issue 3:** the second calibration matches the file's largest non-visitor |z| on one feature. The DiM − AIPW gap, the footprint slope and the number of imbalanced features are outcomes, not targets. The gap came out at 4.29 to 6.47 points per release (file 8.62) and the slope at most 1.03 (file 1.163), and DATA.md says so beside the grid. Targeting the gap with design imbalance would have meant overshooting the file's |z| and its non-visitor separability, which the second calibration already matches; the other lever, sharper effect heterogeneity, is a different design and is left open (above).
 - **Issue 10:** reworded rather than reading only validation rows, which Parquet cannot do without reading the columns.
+
+## Step 4 (10 Dec 2026): evaluation on the held-out set
+
+### Where the code lives
+
+- **`src/ceu/evaluation.py`** computes every policy metric from weighted sums over the first k users of a policy's order, at cut points fixed on the full sample. Unit weights give the point estimates and Poisson(1) weights the bootstrap, so both go through one code path. Row quantities are stored on their support (all users, visitors, exposed users, control non-visitors) and summed as matrix products in blocks. `tests/test_evaluation.py` checks the sums, cut points, HT-design metrics (equal to `ceu.policy_eval.policy_metrics` at unit weights), DiM, AIPW-p̂ terms, the weight r against duplicating non-visitors, Fernández-Loría et al.'s estimator and the decision rules; `tests/test_bootstrap.py` checks the bootstrap against the delta method, its coverage on simulated data with a known value, and that pairing shrinks the SE of a difference.
+- **`scripts/05_evaluate.py`** runs four stages (`make evaluate`): `check`, `nuisances` (AIPW-p̂'s evaluation nuisances), `sums` (point sums, then 80 chunks of 25 bootstrap replicates, resumable) and `aggregate` (metrics, intervals, decisions; `results/headline.json`, `bootstrap_ci.json`, `r2.json`, `replication_fl.json`). Sums are cached under `data/eval_cache/` (not committed) with a fingerprint of the settings, input hashes and the code that computes them; a chunk with another fingerprint is recomputed, and `aggregate` refuses a mismatch.
+- **`ceu.results_report`** writes RESULTS.md's generated sections from those files; `make report` fills DATA.md and RESULTS.md, and `tests/test_report.py` fails if RESULTS.md is out of date.
+
+### Provenance: code committed first, inputs checked from recorded hashes and times
+
+- The evaluation code was committed (`e4fcd6b`) before it first ran on the evaluation set; the R(u) curve was added to the aggregation (`6eb82a4`) before that stage ran, and the bootstrap sums do not depend on it. Every stage calls `ceu.provenance.require_committed` on the 13 code paths that compute its numbers (listed in `results/manifest.json` → `evaluation.code_paths`) and refuses to run if any is untracked or changed.
+- Before doing anything, every stage checks, from values recorded when each step ran (never file modification times): that the evaluation set was scored exactly once and not re-scored; that `data/scores/eval_scores.parquet` has the SHA-256 in the manifest and in its scoring event; that `results/selection.json` still has the SHA-256 recorded at scoring and is complete; that the ITT selection time ≤ the τc selection time ≤ the scoring time; that `eval_ids.npy`, `split.npy` and the main Parquet file have their recorded hashes; and that the score rows are the evaluation IDs. Each stage appends an event with `ceu.provenance.git_state()` and the verified facts to `results/manifest.json` → `evaluation.events`. Later events show `git_dirty: true` because earlier stages' outputs (the manifest itself, `results/eval_nuisances.json`) were not yet committed; the code paths were clean in every event.
+- The Step 3 scoring event predates the git-state helper, so it has no git fields; its time and the selection hash are what the order rests on.
+
+### AIPW-p̂'s evaluation nuisances (Amendment 1, A3)
+
+- m0 (visit among controls), m1 (visit among treated), p̂ (treatment, all rows), â (exposure among treated visitors) and ê⁻ (exposure among treated non-visitors), LightGBM with `lightgbm.default`, 3-fold cross-fitted on the evaluation set. Folds are a hash of `fv_key` with salt 20261213 (`evaluation.crossfit_salt`): every evaluation key already hashes below 0.3 under the split's salt, so reusing it would put every key in one fold. Early stopping on an inner 10% of each training fold, hashed with salt 20261214. Out-of-fold predictions are never used by a policy. Diagnostics in `results/eval_nuisances.json`.
+- At r = 1 the exposure model is m1 â + (1 − m1) ê⁻, and p̂ is clipped to [0.75, 0.95] like p̂_nv. At weight r the nuisances are re-calibrated analytically: m_t,r = m_t/(m_t + r(1 − m_t)), p̂_r = p̂ a1/(p̂ a1 + (1 − p̂) a0) with a_t = m_t + r(1 − m_t), e_r = [m1 â + r(1 − m1) ê⁻]/a1; a test shows this equals re-weighting by duplicating every non-visitor r times.
+- The bootstrap treats the cross-fitted nuisances as fixed (no refit per replicate), as is usual for cross-fitted AIPW; its intervals therefore leave out nuisance re-estimation variance.
+
+### Bootstrap
+
+- Row-level Poisson(1) weights over evaluation users, the pre-registered unit; one draw per replicate shared by every policy, estimator and r, so every comparison is paired. Chunk c draws from `SeedSequence([20261215, c])` (`evaluation.bootstrap_seed`), 80 chunks of 25 = 2,000 replicates.
+- 2,000 replicates for everything, including the R2 grid, where the plan allows 500: A3 asks for the headline bootstrap in all ten H2 cells, and one draw for all keeps R2 paired with the headline.
+- Sets are fixed at their full-sample cut points. Per-1,000-user values divide by the replicate's weighted user count (Σ w, or Σ ρ w at weight r). Ratios (R, R_Q, VPE, relative gains) are computed within each replicate. Intervals are 95% percentile intervals over finite replicates; a replicate with a zero denominator is counted in `nonfinite_replicates`.
+
+### Metrics
+
+- HT-design exactly as on validation (Step 3). DiM within a set: V = 1000 × (users in the set / N) × (ȳ_T − ȳ_C), VPE = 1000 (ȳ_T − ȳ_C)/d̄_T. AIPW-p̂: V = 1000 Σ_S Γ^Y / N, VPE = 1000 Σ_S Γ^Y / Σ_S Γ^D. HT with the logistic p̂_nv and R2(c) at r = 1 are reported for every policy (report-only).
+- Budgets: user budgets are the first ceil(uN) users (exact integer arithmetic); exposure budgets are the shortest prefix with Σ ê ≥ b E_all, E_all = Σ ê over the evaluation set (as pre-registered). The Qini is the mean over u = 1%, ..., 100% of V(u) − u V(100%).
+
+### R2: the non-visitor weight r
+
+- Every non-visitor counts r times in both arms: HT numerators are unchanged; user counts, exposure counts (Σ h^D = visitors' + r × non-visitors') and budget totals are re-weighted. User budgets at r are the shortest prefix whose weighted user count reaches u × N_r.
+- **Exposure budgets at r are planned with the R2 cost model** e_r = [μ̂1 â + r(1 − μ̂1) ê⁻]/[μ̂1 + r(1 − μ̂1)] from the training models (R2's formula; R4 calls ê⁻ "the cost model inside R2"): the shortest prefix with Σ ρ e_r ≥ b Σ_all ρ e_r. ê was trained on the released mix and would mis-state planned exposures once non-visitors are re-weighted. The r = 1 cells of the H2 rule are the primary cells, planned with ê; `results/r2.json` also reports r = 1 with e_1-planned sets for comparison. The crossing point of A3 uses the HT-design R2(a) point estimates at r = 1 (primary cell) and at r = 2, 5, 10, 20 (e_r-planned sets).
+- R2(c) multiplies p̂_nv's odds by (1 − μ0,r)/(1 − μ1,r) with the training μ̂ (`ceu.effects.corrected_propensity`, clipped after); at r = 1 it is not plain HT-design.
+- R2(b), report-only: T_r = μ1,r − μ0,r, reach e_r, and the per-exposure ranking T_r / max(e_r, f) with τc*'s floor f, re-derived at each r without refitting.
+- DiM at r uses weighted arm means; AIPW-p̂ at r is computed for the random, baseline, response and both reach rankings, ITT* and τc*, and at r = 1 only for the other policies.
+
+### Decision rules as implemented
+
+- **H1:** R(10%) and R_Q are the primary readouts; R(u) at the other user budgets (1, 2, 5, 20 and 50%) is reported as a curve (`results/headline.json` → `h1.curve`), with whether each denominator's CI excludes 0. Per estimator and readout, the ratio stability rule (the share if the denominator's 95% CI excludes 0, else the paired difference reach − ITT*); the headline quotes the smaller of the ê and ê⁻ shares under HT-design when both are stable, and no share otherwise. The section 2 robustness label compares the reported quantity across HT-design, DiM and AIPW-p̂ (the share when all three are stable, else the paired difference): any change in the sign of the 95% CI, or in whether it excludes 0, is "not robust".
+- **H2:** A3's readings in their written order (robust; null; depends on the unknown sampling rate; not robust). A failing cell is one whose CI includes 0 or lies on the other side of 0 from the primary cell (from the majority of significant cells if the primary CI includes 0).
+- The score-only H1 diagnostics (Spearman correlation, top-10% overlap, share of the variance of log ITT̂* explained by log reach, over users with ITT̂* > 0) use no outcome.
+
+### S3: Fernández-Loría et al.'s estimator
+
+- Their `uplift_curve` (code/empirical/criteo_common.py): the first max(int(uN), 1) users for u = 1%, ..., 100%, computed with the same float expression, V(u) = 1000 u (treated visit rate − control visit rate) with the control count floored at 1; "Qini beyond random" is the mean over u of V(u) − u V(100%). Ties follow the shared key. Their published values are compared for the baseline (P1), threshold (P2) and full-pool X-learner (P7) rankings; the ±0.3 band is a planning expectation, since their split is a random 30% of users and ours is grouped by feature vector.
+
+### What the Step 4 runs found
+
+- **Runs.** `check`, `nuisances` (81 s) and `sums` (772 s, 80 chunks) ran from `e4fcd6b`, `aggregate` from `6eb82a4`; RESULTS.md was generated with the report code committed at `285cdf1`. A separate script recomputed the HT-design point estimates of G(10%), R(10%) and R_Q and ITT*'s DiM value at 10% directly with `ceu.policy_eval` and matched `results/headline.json` and `results/bootstrap_ci.json` to floating-point precision (not committed; it reports nothing new).
+- **Evaluation nuisances** (`results/eval_nuisances.json`, out-of-fold AUC): m0 0.9469, m1 0.9465, p̂ 0.5093 (its clip changes 0.06% of users), â 0.8449, ê⁻ 0.9131. No evaluation user's p̂_nv lies outside [0.75, 0.95].
+- **H1** (`results/headline.json` → `h1`; ITT* = DR-learner): under HT-design, R(10%) is 95.7% [93.3, 98.2] with ê and 83.9% [81.2, 86.9] with ê⁻, and R_Q is 100.0% [97.5, 102.3] with ê and 94.1% [91.7, 96.3] with ê⁻. The headline quotes the smaller, ê⁻, for both. Every denominator's CI excludes 0, and all four readouts are "robust": their CIs lie above 0 under DiM and AIPW-p̂ too (DiM puts all four near 100%). R(u) with ê⁻ rises from 53.8% at u = 1% to 102.1% at 50%. Spearman correlation of ITT*'s score with ê 0.769, with ê⁻ 0.735.
+- **H2** (`results/headline.json` → `h2`): at b = 10%, τc* delivers 527.63 [464.77, 595.99] incremental visits per 1,000 paid exposures and ITT* 553.27 [521.93, 582.91]; G(10%) = −25.64 [−88.19, +46.85]. The A3 reading is "not robust": nine cells include 0, and DiM at r = 1 lies above 0 (+182.44 [+113.84, +257.66]); the HT-design R2(a) point estimate is negative at every r (−32.62 to −5.79), so there is no crossing point. To spend 10% of planned exposures, τc* targets 48.9% of users and ITT* 0.6%. On ITT*'s set, DiM's value per paid exposure (328.32) is far below HT-design's (553.27); that gap, not τc*'s set, drives the DiM cell. Over budgets (report-only, HT-design), the CI of G(b) lies below 0 at b = 1%, 2% and 5% and above 0 at 50%.
+- **S3** (`results/replication_fl.json`): all nine compared values (top 1%, top 50% and Qini for the baseline, threshold and full-pool X-learner rankings) are within ±0.3 of the published table; the largest gap is −0.26 (X-learner, top 50%).
+
+### Open after Step 4
+
+- Why DiM and HT-design disagree so much on value per paid exposure for rankings that target few, high-reach users (the DiM cell that makes H2 "not robust") belongs to R1 and R9 in Step 5; nothing here says which estimator is right on this file.
+- AIPW-p̂'s bootstrap intervals hold the cross-fitted nuisances fixed.
+- The robustness grids beyond R2, S1, S2 and S4, figures and the demo are Step 5 work.
