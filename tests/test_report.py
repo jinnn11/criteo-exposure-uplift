@@ -174,15 +174,6 @@ def test_results_md_is_in_sync_with_results():
     assert new == text, "RESULTS.md is out of date; run `make report`"
 
 
-def test_readme_is_in_sync_with_results():
-    from ceu.report import build_readme
-
-    text = (ROOT / "README.md").read_text()
-    contract = read_json(RESULTS / "contract.json")
-    assert build_readme(text, contract) == text, "README.md is out of date; run `make report`"
-    assert f"{contract['counts']['rows']:,} users" in text
-
-
 def test_result0_table_shows_every_footprint_share_version():
     audit = read_json(RESULTS / "audit.json")
     if "effects" not in audit or "design_check" not in audit:

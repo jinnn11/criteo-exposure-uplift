@@ -3,8 +3,8 @@
 A generated section sits between ``<!-- BEGIN GENERATED: name -->`` and
 ``<!-- END GENERATED: name -->``. Everything outside the markers is prose without
 result or dataset numbers, so no such number in a report is typed by hand. DATA.md,
-README.md (title and dataset facts so far) and RESULTS.md (``ceu.results_report``) are
-generated this way.
+RESULTS.md (``ceu.results_report``) and README.md (``ceu.readme_report``) are generated
+this way.
 """
 
 from __future__ import annotations
@@ -151,36 +151,6 @@ def render_file_facts(contract: dict, audit: dict) -> str:
         "`duplicates`.",
     ]
     return "\n".join(lines)
-
-
-README_TITLE = (
-    "Who actually sees the ad? Exposure-aware uplift targeting and a randomization audit on "
-    "Criteo's {m}M-user ad experiment"
-)
-
-
-def render_readme_title(contract: dict) -> str:
-    """The README title, with the row count rounded to millions."""
-    return "# " + README_TITLE.format(m=round(contract["counts"]["rows"] / 1e6))
-
-
-def render_readme_data(contract: dict) -> str:
-    """The README's dataset sentence: users, arm shares and the treated exposure rate."""
-    k, d = contract["counts"], contract["derived_released_file"]
-    ts = d["treated_share"]
-    return (
-        f"Criteo's public incrementality dataset (Criteo Uplift Prediction Dataset v2.1) has "
-        f"{_int(k['rows'])} users from randomized advertising tests: {100 * ts:.0f}% were "
-        f"assigned to receive ads and {100 * (1 - ts):.0f}% were held out, and only "
-        f"{d['exposure_rate_treated_pct']:.1f}% of the users assigned to ads were shown one "
-        "(a released-file value: absolute rates depend on a sampling rate Criteo did not "
-        "publish; see [`DATA.md`](DATA.md)). Source: `results/contract.json`."
-    )
-
-
-def build_readme(text: str, contract: dict) -> str:
-    text = fill(text, "title", render_readme_title(contract))
-    return fill(text, "data", render_readme_data(contract))
 
 
 def build_data_card(text: str, contract: dict, audit: dict, sim: dict | None = None) -> str:

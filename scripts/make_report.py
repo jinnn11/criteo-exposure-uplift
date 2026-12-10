@@ -3,10 +3,11 @@
 
 DATA.md: file facts, the data contract, the sampling-rate box and the Result 0 summary.
 RESULTS.md: setup and provenance, Result 0 with its caveats, H1, H2, every policy's
-values, R2 and the S3 replication (once results/headline.json exists). README.md: the
-title's rounded user count and the dataset sentence (headline results are added when the
-write-up is final). With --check, nothing is written and the exit code is 1 if a report
-is out of date.
+values, R2, the S3 replication, robustness, S1, S2, S4, figures and reproduction (once
+results/headline.json exists). README.md: the title, the one-sentence result, the three
+headline results, the dataset facts, robustness, runtime and tests, every number traced to
+a results key (ceu.readme_report). With --check, nothing is written and the exit code is 1
+if a report is out of date.
 """
 
 from __future__ import annotations
@@ -16,7 +17,8 @@ import sys
 
 from ceu.config import RESULTS, ROOT
 from ceu.io import read_json
-from ceu.report import build_data_card, build_readme
+from ceu.readme_report import build_readme, load_results
+from ceu.report import build_data_card
 from ceu.results_report import build_results
 
 DATA_CARD = ROOT / "DATA.md"
@@ -33,7 +35,7 @@ def reports() -> dict:
     old = DATA_CARD.read_text()
     out = {DATA_CARD: (old, build_data_card(old, contract, audit, sim))}
     old = README.read_text()
-    out[README] = (old, build_readme(old, contract))
+    out[README] = (old, build_readme(old, load_results(ROOT)))
     if (RESULTS / "headline.json").exists() and RESULTS_MD.exists():
         old = RESULTS_MD.read_text()
         new = build_results(
