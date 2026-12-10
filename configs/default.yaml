@@ -131,3 +131,14 @@ simulation:
   # Fixed from the timing run of 9 Dec 2026 before the grid ran (docs/decisions.md):
   # about 4 minutes of model fitting per full-size release on the shared laptop.
   full_size_reps_per_cell: 3
+
+robustness:
+  # R1, R3, R7, R8 and S4 use the first 500 replicates of the headline bootstrap (chunks
+  # 0-19 of evaluation.bootstrap_seed), so their intervals are paired with the headline's.
+  reps: 500
+  # R3's cluster variant: one Poisson(1) weight per feature-vector group, chunk c drawn
+  # from SeedSequence([r3_cluster_seed, c]).
+  r3_cluster_seed: 20261216
+  # R6: extra grouped splits (salt for evaluation, salt + 1 for validation, as in split.salt)
+  r6_split_salts: [20261301, 20261401]
+  r6_bootstrap_seed: 20261217
