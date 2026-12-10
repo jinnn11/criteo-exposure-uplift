@@ -56,8 +56,8 @@ def _r(x: np.ndarray) -> list:
 
 
 def metrics(a: np.ndarray, cols: list[str], tot: dict, r: float) -> dict[str, np.ndarray]:
-    """Per-replicate metrics from prefix sums ``a`` (replicates, columns, cuts)."""
-    c = {k: a[:, i, :] for i, k in enumerate(cols)}
+    """Per-replicate metrics from prefix sums ``a`` (replicates, cuts, columns)."""
+    c = {k: a[:, :, i] for i, k in enumerate(cols)}
     n_r = (tot["vis"] + r * (tot["cnt"] - tot["vis"]))[:, None]
     exp = c["hd_v"] + r * c["hd_n"]
     users = c["vis"] + r * (c["cnt"] - c["vis"])
