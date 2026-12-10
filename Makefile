@@ -10,7 +10,7 @@ export MKL_NUM_THREADS := $(THREADS)
 export VECLIB_MAXIMUM_THREADS := $(THREADS)
 export NUMEXPR_NUM_THREADS := $(THREADS)
 
-.PHONY: help setup data audit audit-file sim train fit select score evaluate robust robust-r6 figures demo report all test test-slow lint format
+.PHONY: help setup data audit audit-file sim train fit select score evaluate robust robust-r6 figures demo report all test test-slow lint format fresh-check
 
 help:
 	@echo "make setup      uv sync (Python 3.12, locked dependencies)"
@@ -32,7 +32,9 @@ help:
 	@echo "make test       unit tests on synthetic data (pytest -m 'not slow')"
 	@echo "make test-slow  tests that need the downloaded data"
 	@echo "make lint       ruff check + format check"
-	@echo "make all        audit, train, evaluate, robust-r6, robust, figures, demo, report"
+	@echo "make all        data, audit, train, evaluate, robust-r6, robust, figures, demo, report"
+	@echo "                (everything from an empty data/; scripts/time_make_all.py times each target)"
+	@echo "make fresh-check CI's steps on a fresh clone of HEAD (locked install, ruff, fast tests)"
 
 setup:
 	$(UV) sync
@@ -95,7 +97,7 @@ demo:
 	$(PY) scripts/06_robustness.py --part sums --pass demo
 	$(PY) scripts/09_export_demo.py
 
-all: audit train evaluate robust-r6 robust figures demo report
+all: data audit train evaluate robust-r6 robust figures demo report
 
 report:
 	$(PY) scripts/make_report.py
@@ -113,3 +115,9 @@ lint:
 format:
 	$(UV) run ruff check --fix .
 	$(UV) run ruff format .
+
+# CI's steps (.github/workflows/ci.yml) on a fresh clone of HEAD in a temporary directory:
+# locked install, ruff, and the tests that need no downloaded data. Uncommitted changes in
+# this working tree are not part of the check.
+fresh-check:
+	UV=$(UV) python3 scripts/fresh_check.py
