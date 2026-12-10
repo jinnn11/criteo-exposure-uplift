@@ -153,3 +153,42 @@ def test_result0_quotes_the_preregistered_reading_and_names_section_9():
         assert "Neither holds here" in text
     reps = {c["reps"] for c in sim["cells"]}
     assert f"{min(reps)}" in text and "simulated releases per cell" in text
+
+
+def test_results_md_is_in_sync_with_results():
+    if not (RESULTS / "headline.json").exists():
+        pytest.skip("no evaluation results yet")
+    from ceu.results_report import build_results
+
+    text = (ROOT / "RESULTS.md").read_text()
+    new = build_results(
+        text,
+        read_json(RESULTS / "headline.json"),
+        read_json(RESULTS / "bootstrap_ci.json"),
+        read_json(RESULTS / "r2.json"),
+        read_json(RESULTS / "replication_fl.json"),
+        read_json(RESULTS / "audit.json"),
+        read_json(RESULTS / "pipeline_sim.json"),
+    )
+    assert new == text, "RESULTS.md is out of date; run `make report`"
+
+
+@pytest.mark.parametrize(
+    ("reading", "needle"),
+    [
+        ("robust", "All ten 95% CIs exclude 0 with the same sign"),
+        ("null", "upper end of the primary cell's CI is 1.23"),
+        ("depends_on_r", "crossing at r = 3.16"),
+        ("not_robust", "`aipw_r5`"),
+    ],
+)
+def test_h2_reading_words_follow_the_decision(reading, needle):
+    from ceu.results_report import _decision_words
+
+    dec = {
+        "reading": reading,
+        "failing_cells": ["aipw_r5"],
+        "primary_ci95_upper": 1.234,
+        "crossing_r": 3.1623,
+    }
+    assert needle in _decision_words(dec)
