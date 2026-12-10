@@ -56,6 +56,7 @@ from ceu.nuisance import (
     predict_logistic_saved,
 )
 from ceu.policy_eval import tie_break_key
+from ceu.provenance import git_state
 from ceu.splits import EVAL, FIT, VAL, assign_split, straddling_groups
 
 SPLITS = path("data/splits")
@@ -796,6 +797,7 @@ def part_score(cfg, rescore: bool) -> None:
             "written_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "sha256": digest,
             "rescore": bool(rescore),
+            **git_state(),
         }
     )
     man["evaluation_scores"] = {

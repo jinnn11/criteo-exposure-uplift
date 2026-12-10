@@ -124,6 +124,25 @@ def test_learner_column_lists_and_the_scoring_columns():
 
 
 @pytest.mark.slow
+def test_every_saved_booster_and_the_logistic_model_read_only_the_features():
+    import lightgbm as lgb
+
+    models = path("data/models")
+    files = sorted(models.glob("*.txt")) + sorted((models / "cf").glob("*.txt"))
+    assert len(files) >= 19
+    for f in files:
+        names = lgb.Booster(model_file=str(f)).feature_name()
+        expected = [*FEATURES, "treatment"] if f.stem == "s_learner" else FEATURES
+        assert names == expected, f.name
+    z = np.load(models / "p_nv_logit.npz", allow_pickle=False)
+    assert len(z["sizes"]) == len(FEATURES)
+    assert {k for k in z.files if k.startswith("edges_")} == {
+        f"edges_f{j}" for j in range(len(FEATURES))
+    }
+    assert z["coef"].size == int(z["sizes"].sum()) - len(FEATURES)
+
+
+@pytest.mark.slow
 def test_every_saved_learner_uses_only_the_features_and_t_only_in_the_s_learner():
     learned = read_json(RESULTS / "learners.json")
     for name, rec in learned.items():
@@ -142,7 +161,11 @@ def test_selection_is_complete_and_predates_the_evaluation_scores():
     sel = read_json(RESULTS / "selection.json")
     man = read_json(RESULTS / "manifest.json")["evaluation_scores"]
     assert sel["complete"] is True
-    scored = man["scoring_events"][0]["written_utc"]
+    assert len(man["scoring_events"]) == 1, "the evaluation set was scored more than once"
+    event = man["scoring_events"][0]
+    assert event["rescore"] is False
+    assert event["sha256"] == man["sha256"]
+    scored = event["written_utc"]
     assert sel["itt"]["written_utc"] <= sel["tau"]["written_utc"] <= scored
     sha = hashlib.sha256(path("results/selection.json").read_bytes()).hexdigest()
     assert sha == man["selection_sha256"], "selection.json changed after scoring"
@@ -154,3 +177,30 @@ def test_selection_is_complete_and_predates_the_evaluation_scores():
     )
     names = pq.read_schema(scores).names
     assert not {"treatment", "exposure", "visit", "conversion"} & set(names)
+
+
+def test_git_state_names_the_commit_and_the_changed_paths(tmp_path):
+    import re
+    import subprocess
+
+    from ceu.provenance import git_state, require_committed
+
+    st = git_state()
+    assert re.fullmatch(r"[0-9a-f]{40}", st["git_head"])
+    assert isinstance(st["git_dirty"], bool)
+    # A scratch repository: committed file passes, an edit or a new file fails.
+    run = lambda *a: subprocess.run(["git", "-C", str(tmp_path), *a], check=True)  # noqa: E731
+    run("init", "-q")
+    run("config", "user.name", "t")
+    run("config", "user.email", "t@example.com")
+    (tmp_path / "a.py").write_text("x = 1\n")
+    run("add", "a.py")
+    run("commit", "-q", "-m", "a")
+    assert require_committed(["a.py"], tmp_path)["git_dirty"] is False
+    (tmp_path / "a.py").write_text("x = 2\n")
+    with pytest.raises(RuntimeError):
+        require_committed(["a.py"], tmp_path)
+    (tmp_path / "b.py").write_text("y = 1\n")
+    with pytest.raises(RuntimeError):
+        require_committed(["b.py"], tmp_path)
+    assert git_state(tmp_path)["git_changed_paths"] == ["a.py", "b.py"]
