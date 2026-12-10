@@ -816,6 +816,269 @@ def _load_sim_helpers():
     return mod
 
 
+# ---------------------------------------------------------------------------
+# summary: R5 from the headline bootstrap and the one-table summary
+# ---------------------------------------------------------------------------
+SIGN_WORD = {1: "above 0", 0: "includes 0", -1: "below 0"}
+H1_ROWS = [  # (row id, policy, readout key in headline/R1, readout key in R3/R6/R7, label)
+    ("h1_P4b_R10", "P4b", "R_10", "R10", "H1: reach ê⁻ vs ITT* at u = 10%"),
+    ("h1_P4_R10", "P4", "R_10", "R10", "H1: reach ê vs ITT* at u = 10%"),
+    ("h1_P4b_RQ", "P4b", "R_Q", "RQ", "H1: reach ê⁻ vs ITT*, whole curve (R_Q)"),
+    ("h1_P4_RQ", "P4", "R_Q", "RQ", "H1: reach ê vs ITT*, whole curve (R_Q)"),
+]
+H1_Q = ("share", "paired_difference_reach_minus_itt")
+
+
+def ci_sign(s: dict) -> int:
+    lo, hi = s["ci95"]
+    return 1 if lo > 0 else (-1 if hi < 0 else 0)
+
+
+def h1_signs(readout: dict) -> dict:
+    return {q: ci_sign(readout[q]) for q in H1_Q if q in readout}
+
+
+def compare(primary: dict, other: dict | None) -> dict:
+    """'holds' when every compared CI sign equals the primary's."""
+    if other is None:
+        return {"holds": None, "note": "not applicable"}
+    diff = [q for q in other if other[q] != primary[q]]
+    if not diff:
+        only = "" if set(other) == set(primary) else " (share only)"
+        return {"holds": True, "note": "holds" + only}
+    words = {
+        "share": "share",
+        "paired_difference_reach_minus_itt": "reach minus ITT*",
+        "g10": "G(10%)",
+    }
+    return {
+        "holds": False,
+        "note": "; ".join(
+            f"{words[q]} CI {SIGN_WORD[other[q]]} (primary: {SIGN_WORD[primary[q]]})" for q in diff
+        ),
+    }
+
+
+def part_summary(cfg) -> None:
+    """R5 from the headline bootstrap, then the one-table summary of which conclusions hold."""
+    prov = start()
+    rob = RESULTS / "robustness"
+    head = read_json(RESULTS / "headline.json")
+    boot = read_json(RESULTS / "bootstrap_ci.json")
+    r2 = read_json(RESULTS / "r2.json")
+    r1 = read_json(rob / "r1_estimators.json")
+    r3 = read_json(rob / "r3_duplicates.json")
+    r7 = read_json(rob / "r7_conversions.json")
+    r8 = read_json(rob / "r8_lambda_sweep.json")
+    r9 = read_json(rob / "r9_policy_simulation.json")
+    seeds = sorted(rob.glob("r6_split_seed*.json"))
+    itt, tau = head["h2"]["itt_star"], head["h2"]["tau_star"]
+
+    # R5: the other per-exposure learners against ITT* (headline bootstrap, 2,000 replicates)
+    diffs = boot["paired_minus_itt_star"]["differences"]
+    r5 = {
+        "description": "R5. VPE at the 10% exposure budget of every per-exposure ranking (ratio "
+        "with floors at the 0.1th, 1st and 5th percentiles of e on validation, and the DR-Wald "
+        "learner), and its paired difference from ITT* (G(10%) for that ranking), from the "
+        "2,000-replicate headline bootstrap (results/bootstrap_ci.json). EconML DRIV was not run "
+        "(cut for time).",
+        "itt_star": itt,
+        "tau_star": tau,
+        "replicates": boot["replicates"],
+        "by_learner": {},
+    }
+    for p in ["P9_f0.1", "P9_f1", "P9_f5", "P10"]:
+        pe = boot["policies"][p]["per_exposure_budget"]
+        r5["by_learner"][p] = {
+            "name": L.POLICY_NAMES[p],
+            "vpe_10": {e: pe[e]["0.1"]["vpe"] for e in ("ht", "dim", "aipw") if e in pe},
+            "g10_minus_itt_star": {e: diffs[p][e]["vpe_0.1"] for e in diffs[p]},
+            "g10_ci_sign": {e: ci_sign(diffs[p][e]["vpe_0.1"]) for e in diffs[p]},
+        }
+    r5["provenance"] = prov
+    write_json(r5, rob / "r5_tau_learners.json")
+
+    # primary conclusions
+    rbh = head["h1"]["robustness"]
+    primary = {}
+    for rid, p, hk, _k, _lab in H1_ROWS:
+        cs = rbh[hk][p]["ci_sign_by_estimator"]
+        primary[rid] = {q: cs[q]["ht"] for q in H1_Q}
+    primary["h2_G10"] = {"g10": ci_sign(head["h2"]["primary"]["G"])}
+    dec = r2["h2_decision"]
+
+    cols: dict[str, dict] = {}
+    names = {
+        "dim": "DiM",
+        "aipw": "AIPW-p̂",
+        "ht085": "HT, p = 0.85",
+        "aipw085": "AIPW, p = 0.85",
+        "ps": "post-stratified (f6 x f7)",
+    }
+    for e, nm in names.items():
+        c = {}
+        for rid, p, _hk, k, _lab in H1_ROWS:
+            c[rid] = compare(primary[rid], r1["h1_ci_signs"][p][e][k])
+        c["h2_G10"] = compare(primary["h2_G10"], {"g10": r1["h2"][e]["g10_ci_sign"]})
+        cols[f"R1 {nm}"] = c
+    for r in ("5", "20"):
+        c = {}
+        rs = r2["by_r"][r]["R_reach_share_at_primary_user_budget"]["ht"]
+        for rid, p, _hk, k, _lab in H1_ROWS:
+            c[rid] = (
+                compare(primary[rid], {"share": ci_sign(rs[p])})
+                if k == "R10"
+                else compare(primary[rid], None)
+            )
+        c["h2_G10"] = compare(primary["h2_G10"], {"g10": dec["cells_ci_sign"][f"ht_r{r}"]})
+        cols[f"R2 HT-design, r = {r}"] = c
+    c = {}
+    for rid, p, _hk, k, _lab in H1_ROWS:
+        if k != "R10":
+            c[rid] = compare(primary[rid], None)
+            continue
+        res = [
+            compare(
+                primary[rid],
+                {"share": ci_sign(r2["by_r"][r]["R_reach_share_at_primary_user_budget"]["htc"][p])},
+            )
+            for r in ("1", "5", "20")
+        ]
+        c[rid] = res[0] if all(x["holds"] for x in res) else next(x for x in res if not x["holds"])
+    res = [
+        compare(primary["h2_G10"], {"g10": dec["cells_ci_sign"][f"htc_r{r}"]}) for r in (1, 5, 20)
+    ]
+    c["h2_G10"] = res[0] if all(x["holds"] for x in res) else next(x for x in res if not x["holds"])
+    cols["R2(c) corrected HT-design, r = 1, 5, 20"] = c
+    res = [compare(primary["h2_G10"], {"g10": dec["cells_ci_sign"][f"aipw_r{r}"]}) for r in (5, 20)]
+    cols["R2 AIPW-p̂, r = 5, 20"] = {
+        **{rid: compare(primary[rid], None) for rid, *_ in H1_ROWS},
+        "h2_G10": res[0]
+        if all(x["holds"] for x in res)
+        else next(x for x in res if not x["holds"]),
+    }
+    for ps, nm in (("dedup", "R3 duplicates dropped"), ("cluster", "R3 cluster bootstrap")):
+        c = {}
+        for rid, p, _hk, k, _lab in H1_ROWS:
+            c[rid] = compare(primary[rid], h1_signs(r3[ps]["h1"][p]["ht"][k]))
+        c["h2_G10"] = compare(primary["h2_G10"], {"g10": r3[ps]["h2"]["ht"]["g10_ci_sign"]})
+        cols[nm] = c
+    r5s = [
+        compare(primary["h2_G10"], {"g10": r5["by_learner"][p]["g10_ci_sign"]["ht"]})
+        for p in ("P9_f1", "P9_f5", "P10")
+    ]
+    cols["R5 floors 1% and 5%, DR-Wald"] = {
+        **{rid: compare(primary[rid], None) for rid, *_ in H1_ROWS},
+        "h2_G10": r5s[0]
+        if all(x["holds"] for x in r5s)
+        else next(x for x in r5s if not x["holds"]),
+    }
+    for f in seeds:
+        s = read_json(f)
+        c = {}
+        for rid, p, _hk, k, _lab in H1_ROWS:
+            c[rid] = compare(primary[rid], h1_signs(s["estimates"]["ht"]["h1"][p][k]))
+        c["h2_G10"] = compare(
+            primary["h2_G10"], {"g10": ci_sign(s["estimates"]["ht"]["h2"]["g10"])}
+        )
+        cols[f"R6 split seed {s['seed_index']}"] = c
+    c = {}
+    for rid, p, _hk, k, _lab in H1_ROWS:
+        c[rid] = compare(primary[rid], h1_signs(r7["h1"][p]["htc"][k]))
+    c["h2_G10"] = compare(primary["h2_G10"], {"g10": r7["h2"]["htc"]["g10_ci_sign"]})
+    cols["R7 conversions"] = c
+
+    rows = []
+    labels = {rid: lab for rid, _p, _hk, _k, lab in H1_ROWS}
+    labels["h2_G10"] = "H2: G(10%) = VPE(τc*) − VPE(ITT*)"
+    for rid in [*labels]:
+        cells = {col: v[rid] for col, v in cols.items()}
+        applicable = [x for x in cells.values() if x["holds"] is not None]
+        prim = "; ".join(
+            f"{'share' if q == 'share' else 'reach minus ITT*' if q.startswith('paired') else 'G(10%)'}"
+            f" CI {SIGN_WORD[s]}"
+            for q, s in primary[rid].items()
+        )
+        rows.append(
+            {
+                "id": rid,
+                "conclusion": labels[rid],
+                "primary_ht_design": prim,
+                "cells": cells,
+                "checks_applicable": len(applicable),
+                "checks_holding": sum(bool(x["holds"]) for x in applicable),
+                "holds_everywhere": all(x["holds"] for x in applicable),
+            }
+        )
+
+    # R9: does each estimator get the sign of a known policy difference right?
+    r9_counts: dict = {}
+    for cells in r9["cells"].values():
+        for cell in cells:
+            t1 = np.sign(cell["h1"]["truth_diff_itt_minus_reach"])
+            tg = np.sign(cell["h2"]["truth_g"])
+            for e, val in cell["h1"]["estimated_diff_itt_minus_reach"].items():
+                d = r9_counts.setdefault(e, {"h1": 0, "h2_r1": 0, "h2_true_r": 0, "cells": 0})
+                d["cells"] += 1
+                d["h1"] += int(np.sign(val) == t1)
+                d["h2_r1"] += int(np.sign(cell["h2"]["r1"]["g"][e]) == tg)
+                d["h2_true_r"] += int(np.sign(cell["h2"]["true_r"]["g"][e]) == tg)
+    info = {
+        "R4": "The reach rows use both reach models (ê from all treated users' exposure "
+        "labels, ê⁻ from treated non-visitors only); ê⁻ is also the cost "
+        "model inside R2.",
+        "R8": {lam: cm["best_ranking_ht_point"] for lam, cm in r8["cost_models"].items()},
+        "R8_note": "best ranking at the primary budget by HT-design point estimate, per lambda "
+        "(results/robustness/r8_lambda_sweep.json); report-only.",
+        "R9_correct_sign_counts": r9_counts,
+        "R9_note": "exact expectations on the calibrated release simulation (both calibrations, "
+        "K in {3, 8}, q in {0.02, 0.05, 0.1, 0.3, 1}); h1: sign of ITT ranking minus reach "
+        "ranking at u = 10%; h2: sign of G at b = 10% with every non-visitor weighted 1 (r1) or "
+        "weighted by the true 1/q (true_r).",
+        "R10": "correctness anchor: the replication of Fernandez-Loria et al. (results/"
+        "replication_fl.json, RESULTS.md S3); it does not re-estimate H1 or H2.",
+    }
+    out = {
+        "description": "Which conclusions hold under every robustness check. A check holds when "
+        "every 95% CI sign it reports (share and reach-minus-ITT* difference for H1; G(10%) for "
+        "H2) equals the primary HT-design sign on the headline split. R2 reports only the share "
+        "at u = 10% for H1. 'not applicable' marks checks that do not re-estimate that quantity.",
+        "primary": primary,
+        "columns": list(cols),
+        "rows": rows,
+        "info": info,
+        "provenance": prov,
+    }
+    write_json(out, rob / "summary.json")
+    (rob / "summary.md").write_text(summary_markdown(out))
+    log("summary: wrote r5_tau_learners.json, summary.json and summary.md")
+
+
+def summary_markdown(s: dict) -> str:
+    short = {True: "holds", False: "differs", None: "n/a"}
+    lines = [
+        "| Conclusion (primary, HT-design) | " + " | ".join(s["columns"]) + " | Holds everywhere |",
+        "|---" * (len(s["columns"]) + 2) + "|",
+    ]
+    for r in s["rows"]:
+        cells = [short[r["cells"][c]["holds"]] for c in s["columns"]]
+        lines.append(
+            f"| {r['conclusion']} ({r['primary_ht_design']}) | "
+            + " | ".join(cells)
+            + f" | {'yes' if r['holds_everywhere'] else 'no'} ({r['checks_holding']} of "
+            f"{r['checks_applicable']}) |"
+        )
+    lines.append("")
+    lines.append("Where a check differs:")
+    lines.append("")
+    for r in s["rows"]:
+        for c in s["columns"]:
+            x = r["cells"][c]
+            if x["holds"] is False:
+                lines.append(f"- {r['conclusion']}, {c}: {x['note']}.")
+    return "\n".join(lines) + "\n"
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument(
@@ -836,7 +1099,7 @@ def main() -> int:
     elif args.part == "r9":
         part_r9(cfg)
     else:
-        sys.exit("--part summary is not implemented yet")
+        part_summary(cfg)
     return 0
 
 
