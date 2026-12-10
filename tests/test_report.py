@@ -169,6 +169,7 @@ def test_results_md_is_in_sync_with_results():
         read_json(RESULTS / "replication_fl.json"),
         read_json(RESULTS / "audit.json"),
         read_json(RESULTS / "pipeline_sim.json"),
+        read_json(RESULTS / "manifest.json"),
     )
     assert new == text, "RESULTS.md is out of date; run `make report`"
 
@@ -179,7 +180,7 @@ def test_results_md_is_in_sync_with_results():
         ("robust", "All ten 95% CIs exclude 0 with the same sign"),
         ("null", "upper end of the primary cell's CI is 1.23"),
         ("depends_on_r", "crossing at r = 3.16"),
-        ("not_robust", "`aipw_r5`"),
+        ("not_robust", "CI includes 0: `aipw_r5`"),
     ],
 )
 def test_h2_reading_words_follow_the_decision(reading, needle):
@@ -188,6 +189,8 @@ def test_h2_reading_words_follow_the_decision(reading, needle):
     dec = {
         "reading": reading,
         "failing_cells": ["aipw_r5"],
+        "cells_ci_sign": {"ht_r1": 1, "aipw_r5": 0},
+        "primary_cell": "ht_r1",
         "primary_ci95_upper": 1.234,
         "crossing_r": 3.1623,
     }

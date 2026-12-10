@@ -60,6 +60,11 @@ def _sets(cell: dict) -> str:
     )
 
 
+def _dshci(s: dict) -> str:
+    """A signed share (a relative gain) with its 95% CI."""
+    return f"{100 * s['point']:+.1f}% [{100 * s['ci95'][0]:+.1f}, {100 * s['ci95'][1]:+.1f}]"
+
+
 def _excl(ci: list[float]) -> str:
     return "yes" if ci[0] > 0 or ci[1] < 0 else "no"
 
@@ -80,7 +85,18 @@ def _commit(line: str) -> tuple[str, str]:
 # ---------------------------------------------------------------------------
 # Setup and provenance
 # ---------------------------------------------------------------------------
-def render_setup(h: dict) -> str:
+def _stage_commits(manifest: dict) -> str:
+    """Which commit each evaluation stage last ran from (results/manifest.json)."""
+    last = {}
+    for ev in manifest["evaluation"]["events"]:
+        last[ev["stage"]] = ev["git_head"][:7]
+    by_commit: dict[str, list[str]] = {}
+    for stage, commit in last.items():
+        by_commit.setdefault(commit, []).append(stage)
+    return "; ".join(f"{', '.join(st)} at `{c}`" for c, st in by_commit.items())
+
+
+def render_setup(h: dict, manifest: dict) -> str:
     s, sel, bs, pv = h["set"], h["selection"], h["bootstrap"], h["provenance"]
     iv = pv["inputs_verified"]
     commits = [_commit(c) for c in pv["preregistration_commits_oldest_first"]]
@@ -96,8 +112,13 @@ def render_setup(h: dict) -> str:
             f"- Pre-registration: {prereg}.",
             f"- Evaluation set: {s['rows']:,} users ({s['treated']:,} treated, "
             f"{s['controls']:,} controls; {s['visitors']:,} visitors; {s['exposed']:,} exposed), "
-            f"held out from every fit and every selection. p̂_nv is clipped to [{lo}, {hi}], "
-            f"which changes {_sh(s['p_nv_clip_rate'])} of users.",
+            f"held out from every policy's fit and from the selection (only AIPW-p̂'s evaluation "
+            f"nuisances are cross-fitted on it). p̂_nv is clipped to [{lo}, {hi}]; "
+            + (
+                f"the clip changes {_sh(s['p_nv_clip_rate'])} of users."
+                if s["p_nv_clip_rate"] > 0
+                else "no evaluation user's p̂_nv lies outside it."
+            ),
             f"- Selected on the validation fold before the evaluation set was scored: ITT* = "
             f"{sel['itt_star_name']} ({sel['itt_star']}); τc* = {sel['tau_star_name']} "
             f"({sel['tau_star']}).",
@@ -106,9 +127,9 @@ def render_setup(h: dict) -> str:
             f"{iv['selection_tau_written_utc']}, evaluation set scored once at {iv['scored_utc']}. "
             f"Before each evaluation stage, `results/selection.json` still had the SHA-256 "
             f"recorded at scoring (`{iv['selection_sha256'][:12]}`), the scores file had its "
-            f"recorded SHA-256 (`{iv['eval_scores_sha256'][:12]}`), and the evaluation code was "
-            f"committed (`{pv['evaluation_code_commit'][:7]}`) before it ran "
-            f"(`results/manifest.json` → `evaluation.events`).",
+            f"recorded SHA-256 (`{iv['eval_scores_sha256'][:12]}`), and every stage ran from "
+            f"committed code ({_stage_commits(manifest)}; `results/manifest.json` → "
+            "`evaluation.events`).",
             f"- Uncertainty: paired Poisson bootstrap over evaluation users, "
             f"{bs['replicates']:,} replicates (seed {bs['seed']}), the same weight draw for every "
             f"policy, sets fixed at their full-sample cut points, 95% percentile intervals; ratios "
@@ -123,8 +144,9 @@ def render_estimator_note(audit: dict) -> str:
     d = audit["effects"]["paired_differences"]["ht_lgb_minus_dim_rel"]
     ci = d["ci95"]
     return (
-        f"HT-design's relative lift exceeds the difference in means by {100 * d['point']:+.2f} "
-        f"points [{100 * ci[0]:+.2f}, {100 * ci[1]:+.2f}] on the released file. That is a "
+        f"On the released file, the paired difference in relative lift between HT-design and the "
+        f"difference in means is {100 * d['point']:+.2f} points [{100 * ci[0]:+.2f}, "
+        f"{100 * ci[1]:+.2f}]. That is a "
         "measured difference between two estimators on the same data, not a bias that "
         "HT-design removes: nothing here shows which of the two is closer to the truth on this "
         "file, and the policy results below are reported under HT-design, DiM and AIPW-p̂ side "
@@ -205,7 +227,6 @@ def render_h1(h: dict) -> str:
     lines += ["", _caption("HT-design", "1", n), ""]
     vals = h1["values_ht"]
     lines += [
-        "",
         "| Policy | V(10%) per 1,000 users | V(10%) − 10% × V(100%) | Qini |",
         "|---|---|---|---|",
     ]
@@ -251,31 +272,45 @@ CELL_ORDER = [
 ]
 
 
+def _cells_by_sign(dec: dict) -> str:
+    """The rule cells grouped by where their 95% CI lies."""
+    groups = {1: "CI above 0", -1: "CI below 0", 0: "CI includes 0"}
+    parts = []
+    for sign, words in groups.items():
+        cells = [f"`{c}`" for c, s in dec["cells_ci_sign"].items() if s == sign]
+        if cells:
+            parts.append(f"{words}: {', '.join(cells)}")
+    return "; ".join(parts)
+
+
 def _decision_words(dec: dict) -> str:
     reading = dec["reading"]
+    upper = (
+        f"The upper end of the primary cell's CI is {_v(dec['primary_ci95_upper'])} "
+        "incremental visits per 1,000 paid exposures"
+    )
     if reading == "robust":
         return (
             "**Reading (Amendment 1, A3): robust.** All ten 95% CIs exclude 0 with the same sign."
         )
     if reading == "null":
         return (
-            "**Reading (Amendment 1, A3): null.** All ten 95% CIs include 0. The upper end of "
-            f"the primary cell's CI is {_v(dec['primary_ci95_upper'])} incremental visits per "
-            "1,000 paid exposures (section 9: a tight null, reported with the λ sweep below)."
+            "**Reading (Amendment 1, A3): null.** All ten 95% CIs include 0. "
+            f"{upper} (section 9: a tight null, reported with the λ sweep below)."
         )
-    failing = ", ".join(f"`{c}`" for c in dec["failing_cells"])
     if reading == "depends_on_r":
         return (
             "**Reading (Amendment 1, A3): depends on the unknown sampling rate.** The "
             "HT-design R2(a) point estimate of G(10%) changes sign between r = 1 and r = 20, "
             f"crossing at r = {dec['crossing_r']:.2f} (linear interpolation in log r between "
             "adjacent grid values). The per-exposure decision cannot be settled from the "
-            f"released file (section 9). Cells whose CI includes 0 or has the other sign: "
-            f"{failing}."
+            f"released file (section 9). {_cells_by_sign(dec)}."
         )
+    note = f" {upper}." if dec["cells_ci_sign"][dec["primary_cell"]] == 0 else ""
     return (
-        "**Reading (Amendment 1, A3): not robust.** Cells whose CI includes 0 or has the other "
-        f"sign from the primary cell: {failing}."
+        "**Reading (Amendment 1, A3): not robust.** The ten CIs do not all exclude 0 with one "
+        f"sign, not all of them include 0, and the HT-design R2(a) point estimate keeps its sign "
+        f"from r = 1 to r = 20. {_cells_by_sign(dec)}.{note}"
     )
 
 
@@ -289,7 +324,7 @@ def render_h2(h: dict, boot: dict) -> str:
         f"At an exposure budget of 10% of planned exposures (HT-design, r = 1, sets planned with "
         f"ê), τc* ({tau}) delivers {_vci(p['vpe_tau_star'])} incremental visits per 1,000 "
         f"paid exposures and ITT* ({itt}) {_vci(p['vpe_itt_star'])}: "
-        f"**G(10%) = {_dci(p['G'])}**, a relative gain of {_shci(p['relative_gain'])}.",
+        f"**G(10%) = {_dci(p['G'])}**, a relative gain of {_dshci(p['relative_gain'])}.",
         "",
         "| At b = 10%, HT-design | τc* | ITT* |",
         "|---|---|---|",
@@ -323,13 +358,14 @@ def render_h2(h: dict, boot: dict) -> str:
         "",
         _decision_words(dec),
         "",
-        f"HT-design R2(a) point estimate of G(10%) by r: {pts}.",
+        f"HT-design R2(a) point estimate of G(10%) by r: {pts} (r = 1 is the primary cell, "
+        "sets planned with ê; the other r use sets planned with e_r).",
         "",
         "| Exposure budget b | G(b) | Relative gain |",
         "|---|---|---|",
     ]
     for b, g in h2["curve_ht_r1"].items():
-        lines.append(f"| {_sh(float(b))} | {_dci(g['G'])} | {_shci(g['relative_gain'])} |")
+        lines.append(f"| {_sh(float(b))} | {_dci(g['G'])} | {_dshci(g['relative_gain'])} |")
     lines += ["", _caption("HT-design", "1", n, "sets planned with ê"), ""]
     comp = h2["comparison_ht_r1"]
     budgets = list(next(iter(comp.values())))
@@ -523,9 +559,16 @@ def render_s3(fl: dict) -> str:
 
 
 def build_results(
-    text: str, headline: dict, boot: dict, r2: dict, fl: dict, audit: dict, sim: dict
+    text: str,
+    headline: dict,
+    boot: dict,
+    r2: dict,
+    fl: dict,
+    audit: dict,
+    sim: dict,
+    manifest: dict,
 ) -> str:
-    text = fill(text, "setup", render_setup(headline))
+    text = fill(text, "setup", render_setup(headline, manifest))
     text = fill(text, "result0", render_result0(audit, sim))
     text = fill(text, "estimator_note", render_estimator_note(audit))
     text = fill(text, "h1", render_h1(headline))

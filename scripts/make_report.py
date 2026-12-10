@@ -40,6 +40,7 @@ def reports() -> dict:
             read_json(RESULTS / "replication_fl.json"),
             audit,
             sim,
+            read_json(RESULTS / "manifest.json"),
         )
         out[RESULTS_MD] = (old, new)
     return out
