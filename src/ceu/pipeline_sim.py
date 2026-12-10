@@ -250,6 +250,41 @@ def truth(design: Design, par: Params, q: float, n_orig: float) -> dict:
     }
 
 
+def expected_balance(design: Design, par: Params, q: float, n_orig: float) -> dict:
+    """Expected arm balance of x_act and x_test by population, at the release's size.
+
+    Means and variances follow from the expected released cells and the features'
+    construction (``sample_release``): x_act = a + 0.9 U and x_test = 2 code_k + 0.25 a
+    + 0.2 U with U uniform on [0, 1). z is the expected mean difference (treated minus
+    control) over its standard error at the expected arm sizes; it is the z a release
+    would show without sampling noise. x_noise is balanced by construction.
+    """
+    rel = expected_release(design, par, q, n_orig)["release"]
+    a = np.arange(LEVELS)[None, :]
+    feats = {
+        "x_act": (np.broadcast_to(a + 0.45, rel.shape[:2]), 0.81 / 12),
+        "x_test": (2.0 * design.code[:, None] + 0.25 * a + 0.1, 0.04 / 12),
+    }
+    pops = {"all_rows": CELL_Y >= 0, "nonvisitors": CELL_Y == 0, "visitors": CELL_Y == 1}
+    out: dict = {}
+    for f, (mean_s, var_w) in feats.items():
+        out[f] = {}
+        for pop, ymask in pops.items():
+            st = {}
+            for arm in (1, 0):
+                n_s = rel[..., (arm == CELL_T) & ymask].sum(axis=-1)
+                n = n_s.sum()
+                m = (n_s * mean_s).sum() / n
+                v = (n_s * (var_w + mean_s**2)).sum() / n - m**2
+                st[arm] = (n, m, v)
+            (n1, m1, v1), (n0, m0, v0) = st[1], st[0]
+            out[f][pop] = {
+                "smd": float((m1 - m0) / np.sqrt((v1 + v0) / 2)),
+                "z": float((m1 - m0) / np.sqrt(v1 / n1 + v0 / n0)),
+            }
+    return out
+
+
 def n_orig_for_release(design: Design, par: Params, q: float, n_release: int) -> float:
     per_unit = expected_release(design, par, q, 1.0)["release"].sum()
     return n_release / per_unit

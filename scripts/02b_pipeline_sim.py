@@ -224,6 +224,11 @@ def aggregate(cfg, reps: dict, n_release: int) -> dict:
     cells = []
     for (K, q), rs in sorted(reps.items()):
         truth = rs[0]["truth"]["rel_lift"]
+        design = S.make_design(K, DESIGN_SEED[K])
+        par = S.Params(**rs[0]["calibration"]["params"])
+        n_orig = S.n_orig_for_release(design, par, q, n_release)
+        # Unweighted non-visitor balance: the balance check with a constant propensity.
+        nv_z = [r.get("fitted", r["oracle"])["balance"]["const"]["z"] for r in rs]
         cell = {
             "K": K,
             "q": q,
@@ -231,6 +236,10 @@ def aggregate(cfg, reps: dict, n_release: int) -> dict:
             "truth_rel_lift_pct": 100 * truth,
             "truth": rs[0]["truth"],
             "calibration": rs[0]["calibration"],
+            "qualitative_pattern": {
+                "expected": S.expected_balance(design, par, q, n_orig),
+                "nonvisitor_z_mean": {f: float(np.mean([z[f] for z in nv_z])) for f in nv_z[0]},
+            },
             "oracle_auc_mean": {
                 k: float(np.mean([r["oracle_auc"][k] for r in rs])) for k in rs[0]["oracle_auc"]
             },
@@ -292,6 +301,10 @@ def aggregate(cfg, reps: dict, n_release: int) -> dict:
             "cupac, lin, poststrat (x_test x x_act decile cells); ht_const* use a constant propensity",
             "F": "(ITT_HT - ITT_aipw_phat) / (ITT_DiM - ITT_aipw_phat); F['true'] uses the true "
             "incremental visits per released row",
+            "qualitative_pattern": "expected: SMD and z (treated minus control) of x_act and "
+            "x_test by population, from the expected release at its size (no sampling noise); "
+            "nonvisitor_z_mean: unweighted z among non-visitors on the sampled releases (the "
+            "balance check with a constant propensity), mean over replications",
         },
         "cells": cells,
     }

@@ -2,13 +2,13 @@
   "label": "Simulation of the documented release pipeline with a known truth. Every number here is simulated; none is a property of the released file.",
   "_meta": {
     "label": {
-      "written_utc": "2026-12-10T01:07:17Z"
+      "written_utc": "2026-12-10T02:20:00Z"
     },
     "design": {
-      "written_utc": "2026-12-10T01:07:17Z"
+      "written_utc": "2026-12-10T02:20:01Z"
     },
     "cells": {
-      "written_utc": "2026-12-10T01:07:17Z"
+      "written_utc": "2026-12-10T02:20:01Z"
     }
   },
   "design": {
@@ -33,7 +33,8 @@
     "fitted": "p_nv: pre-registered LightGBM settings, 5-fold cross-fitted, early stopping on an inner 10% split of non-visitors; mu0, mu1, all-rows p: LightGBM default settings, 5-fold; prognostic score g = p mu1 + (1 - p) mu0",
     "oracle": "cell means on the true strata (test x activity level)",
     "estimators": "dim, ht_085 (HT with p = 0.85), ht_<model> (HT-design), ht_<model>_r<r> (R2(c) at r), ht_<model>_trueq (corrected at each test's true q), aipw_phat, aipw_085, cupac, lin, poststrat (x_test x x_act decile cells); ht_const* use a constant propensity",
-    "F": "(ITT_HT - ITT_aipw_phat) / (ITT_DiM - ITT_aipw_phat); F['true'] uses the true incremental visits per released row"
+    "F": "(ITT_HT - ITT_aipw_phat) / (ITT_DiM - ITT_aipw_phat); F['true'] uses the true incremental visits per released row",
+    "qualitative_pattern": "expected: SMD and z (treated minus control) of x_act and x_test by population, from the expected release at its size (no sampling noise); nonvisitor_z_mean: unweighted z among non-visitors on the sampled releases (the balance check with a constant propensity), mean over replications"
   },
   "cells": [
     {
@@ -84,6 +85,44 @@
           "visit_rate_control": 0.03820095691954504,
           "exposure_rate_treated": 0.03603672748219988,
           "visit_rate_exposed_treated": 0.41453765891661165
+        }
+      },
+      "qualitative_pattern": {
+        "expected": {
+          "x_act": {
+            "all_rows": {
+              "smd": 0.02196467783074591,
+              "z": 29.532850502990936
+            },
+            "nonvisitors": {
+              "smd": -0.001861348775789656,
+              "z": -2.4341047089047727
+            },
+            "visitors": {
+              "smd": 0.23644210343312108,
+              "z": 62.621480276309725
+            }
+          },
+          "x_test": {
+            "all_rows": {
+              "smd": 0.005262659881081,
+              "z": 7.030582550176457
+            },
+            "nonvisitors": {
+              "smd": -0.003072951893356566,
+              "z": -4.016693117013469
+            },
+            "visitors": {
+              "smd": 0.11453831868377642,
+              "z": 30.48571765689032
+            }
+          }
+        },
+        "nonvisitor_z_mean": {
+          "x_act": -1.851920335796125,
+          "x_test": -3.8835651793377326,
+          "x_noise": -0.3337157154374905,
+          "prognostic": -2.9117726814082787
         }
       },
       "oracle_auc_mean": {
@@ -650,6 +689,44 @@
           "visit_rate_exposed_treated": 0.4145376589166115
         }
       },
+      "qualitative_pattern": {
+        "expected": {
+          "x_act": {
+            "all_rows": {
+              "smd": 0.02122864299976349,
+              "z": 28.536092034898466
+            },
+            "nonvisitors": {
+              "smd": -0.0025868708130669365,
+              "z": -3.382027741050133
+            },
+            "visitors": {
+              "smd": 0.2351378456074793,
+              "z": 62.26978457056823
+            }
+          },
+          "x_test": {
+            "all_rows": {
+              "smd": 0.005071202767017285,
+              "z": 6.774682113972286
+            },
+            "nonvisitors": {
+              "smd": -0.0032812785133220605,
+              "z": -4.288937412525812
+            },
+            "visitors": {
+              "smd": 0.11474848155223139,
+              "z": 30.54382433096264
+            }
+          }
+        },
+        "nonvisitor_z_mean": {
+          "x_act": -3.980942591281522,
+          "x_test": -4.528793018981896,
+          "x_noise": 0.04416433611238122,
+          "prognostic": -4.915866795417529
+        }
+      },
       "oracle_auc_mean": {
         "p_nv_among_nonvisitors": 0.5018704267126126,
         "p_all_all_rows": 0.5056124322064418
@@ -1212,6 +1289,44 @@
           "visit_rate_control": 0.03820095691954501,
           "exposure_rate_treated": 0.03603672748219998,
           "visit_rate_exposed_treated": 0.41453765891661143
+        }
+      },
+      "qualitative_pattern": {
+        "expected": {
+          "x_act": {
+            "all_rows": {
+              "smd": 0.02001432826328983,
+              "z": 26.892763354147558
+            },
+            "nonvisitors": {
+              "smd": -0.0037829234391986233,
+              "z": -4.9436865840255955
+            },
+            "visitors": {
+              "smd": 0.23297256668568106,
+              "z": 61.6863482854129
+            }
+          },
+          "x_test": {
+            "all_rows": {
+              "smd": 0.004757793332326078,
+              "z": 6.355794871946614
+            },
+            "nonvisitors": {
+              "smd": -0.0036199692997568355,
+              "z": -4.731523475335726
+            },
+            "visitors": {
+              "smd": 0.11505489348906967,
+              "z": 30.62879175721222
+            }
+          }
+        },
+        "nonvisitor_z_mean": {
+          "x_act": -5.075637576739379,
+          "x_test": -4.7727506809554425,
+          "x_noise": -0.5487768640068748,
+          "prognostic": -6.700523839328955
         }
       },
       "oracle_auc_mean": {
@@ -1778,6 +1893,44 @@
           "visit_rate_exposed_treated": 0.4145376589166115
         }
       },
+      "qualitative_pattern": {
+        "expected": {
+          "x_act": {
+            "all_rows": {
+              "smd": 0.015293020801999301,
+              "z": 20.516584368700528
+            },
+            "nonvisitors": {
+              "smd": -0.00841978268846193,
+              "z": -10.985992606472507
+            },
+            "visitors": {
+              "smd": 0.22434761483681526,
+              "z": 59.366975599746816
+            }
+          },
+          "x_test": {
+            "all_rows": {
+              "smd": 0.003567747772476964,
+              "z": 4.765426061619665
+            },
+            "nonvisitors": {
+              "smd": -0.004877642234297853,
+              "z": -6.374759843721012
+            },
+            "visitors": {
+              "smd": 0.11574166319239428,
+              "z": 30.822762531142853
+            }
+          }
+        },
+        "nonvisitor_z_mean": {
+          "x_act": -11.229082789460945,
+          "x_test": -6.565093345324392,
+          "x_noise": -0.39818302920988735,
+          "prognostic": -15.282467525394784
+        }
+      },
       "oracle_auc_mean": {
         "p_nv_among_nonvisitors": 0.5026904105479392,
         "p_all_all_rows": 0.5041684185274667
@@ -2340,6 +2493,44 @@
           "visit_rate_control": 0.03820095691954501,
           "exposure_rate_treated": 0.03603672748219989,
           "visit_rate_exposed_treated": 0.4145376589166114
+        }
+      },
+      "qualitative_pattern": {
+        "expected": {
+          "x_act": {
+            "all_rows": {
+              "smd": 1.4621196666075884e-16,
+              "z": 1.9520244782631843e-13
+            },
+            "nonvisitors": {
+              "smd": -0.023225823073594148,
+              "z": -30.160052365289342
+            },
+            "visitors": {
+              "smd": 0.1929745432698355,
+              "z": 50.976619376600134
+            }
+          },
+          "x_test": {
+            "all_rows": {
+              "smd": 2.5749196149942895e-16,
+              "z": 3.437684502042783e-13
+            },
+            "nonvisitors": {
+              "smd": -0.008356306077278271,
+              "z": -10.917647699294122
+            },
+            "visitors": {
+              "smd": 0.11228422917789548,
+              "z": 29.916166706179844
+            }
+          }
+        },
+        "nonvisitor_z_mean": {
+          "x_act": -29.95200201550252,
+          "x_test": -11.05662744639062,
+          "x_noise": -0.6937176072051457,
+          "prognostic": -40.343032153443495
         }
       },
       "oracle_auc_mean": {
@@ -2921,6 +3112,44 @@
           "visit_rate_exposed_treated": 0.4145376589166112
         }
       },
+      "qualitative_pattern": {
+        "expected": {
+          "x_act": {
+            "all_rows": {
+              "smd": 0.024902168828096115,
+              "z": 33.56833357812061
+            },
+            "nonvisitors": {
+              "smd": -0.0019071278846865707,
+              "z": -2.493530803448377
+            },
+            "visitors": {
+              "smd": 0.24945218034284608,
+              "z": 66.59307921991845
+            }
+          },
+          "x_test": {
+            "all_rows": {
+              "smd": 0.0021258854813006583,
+              "z": 2.838390598403741
+            },
+            "nonvisitors": {
+              "smd": 0.00011666398719854832,
+              "z": 0.15257746407200418
+            },
+            "visitors": {
+              "smd": -0.018300564278627713,
+              "z": -4.923010190217193
+            }
+          }
+        },
+        "nonvisitor_z_mean": {
+          "x_act": -2.5675940701176487,
+          "x_test": 0.16912077314518723,
+          "x_noise": 0.8299592597283088,
+          "prognostic": -3.7135290199327198
+        }
+      },
       "oracle_auc_mean": {
         "p_nv_among_nonvisitors": 0.5021648964962536,
         "p_all_all_rows": 0.5061134765602847
@@ -3498,6 +3727,44 @@
           "visit_rate_control": 0.038200956919545045,
           "exposure_rate_treated": 0.03603672748219989,
           "visit_rate_exposed_treated": 0.4145376589166115
+        }
+      },
+      "qualitative_pattern": {
+        "expected": {
+          "x_act": {
+            "all_rows": {
+              "smd": 0.02402367546395284,
+              "z": 32.37280338592374
+            },
+            "nonvisitors": {
+              "smd": -0.0027824335967020692,
+              "z": -3.636656095168462
+            },
+            "visitors": {
+              "smd": 0.24798949925840433,
+              "z": 66.19538004651227
+            }
+          },
+          "x_test": {
+            "all_rows": {
+              "smd": 0.002044835989689901,
+              "z": 2.7301577873922382
+            },
+            "nonvisitors": {
+              "smd": 0.00014142402476503997,
+              "z": 0.1849631241431123
+            },
+            "visitors": {
+              "smd": -0.019519884708511105,
+              "z": -5.249524620149152
+            }
+          }
+        },
+        "nonvisitor_z_mean": {
+          "x_act": -3.91654006936013,
+          "x_test": 0.11114637993741505,
+          "x_noise": -0.2610750275611371,
+          "prognostic": -5.962338707470958
         }
       },
       "oracle_auc_mean": {
@@ -4079,6 +4346,44 @@
           "visit_rate_exposed_treated": 0.41453765891661126
         }
       },
+      "qualitative_pattern": {
+        "expected": {
+          "x_act": {
+            "all_rows": {
+              "smd": 0.022585213938081796,
+              "z": 30.417032003519076
+            },
+            "nonvisitors": {
+              "smd": -0.00421136043078085,
+              "z": -5.501023759325292
+            },
+            "visitors": {
+              "smd": 0.24555576989032965,
+              "z": 65.53380817990939
+            }
+          },
+          "x_test": {
+            "all_rows": {
+              "smd": 0.0019131826973910132,
+              "z": 2.5543550062141356
+            },
+            "nonvisitors": {
+              "smd": 0.0001771261758688775,
+              "z": 0.23166344646112214
+            },
+            "visitors": {
+              "smd": -0.021370146839088566,
+              "z": -5.744700678156771
+            }
+          }
+        },
+        "nonvisitor_z_mean": {
+          "x_act": -4.8945807702928,
+          "x_test": 0.3426108272739004,
+          "x_noise": -0.06995932000264897,
+          "prognostic": -7.770186762618884
+        }
+      },
       "oracle_auc_mean": {
         "p_nv_among_nonvisitors": 0.5023812672872157,
         "p_all_all_rows": 0.5057619835251307
@@ -4658,6 +4963,44 @@
           "visit_rate_exposed_treated": 0.41453765891661154
         }
       },
+      "qualitative_pattern": {
+        "expected": {
+          "x_act": {
+            "all_rows": {
+              "smd": 0.01710947890267435,
+              "z": 22.992633475701627
+            },
+            "nonvisitors": {
+              "smd": -0.009598505903788941,
+              "z": -12.510342332670803
+            },
+            "visitors": {
+              "smd": 0.23582323196845317,
+              "z": 62.89023283478088
+            }
+          },
+          "x_test": {
+            "all_rows": {
+              "smd": 0.0014237050180188908,
+              "z": 1.9007822218544086
+            },
+            "nonvisitors": {
+              "smd": 0.00027796339597796103,
+              "z": 0.3635824213163887
+            },
+            "visitors": {
+              "smd": -0.027154976553654994,
+              "z": -7.290942897256392
+            }
+          }
+        },
+        "nonvisitor_z_mean": {
+          "x_act": -12.451014072575035,
+          "x_test": 0.2756335280502038,
+          "x_noise": 0.4665064222314888,
+          "prognostic": -17.93249419476187
+        }
+      },
       "oracle_auc_mean": {
         "p_nv_among_nonvisitors": 0.5030122583455595,
         "p_all_all_rows": 0.5045150230676887
@@ -5235,6 +5578,44 @@
           "visit_rate_control": 0.038200956919545025,
           "exposure_rate_treated": 0.03603672748219989,
           "visit_rate_exposed_treated": 0.41453765891661126
+        }
+      },
+      "qualitative_pattern": {
+        "expected": {
+          "x_act": {
+            "all_rows": {
+              "smd": 1.6094112788550908e-16,
+              "z": 2.148668322892585e-13
+            },
+            "nonvisitors": {
+              "smd": -0.02582380201429996,
+              "z": -33.44768793544122
+            },
+            "visitors": {
+              "smd": 0.20008927228887438,
+              "z": 53.22258249117221
+            }
+          },
+          "x_test": {
+            "all_rows": {
+              "smd": 6.120155627140323e-16,
+              "z": 8.170804256177479e-13
+            },
+            "nonvisitors": {
+              "smd": 0.000521923327364642,
+              "z": 0.6828048222611487
+            },
+            "visitors": {
+              "smd": -0.03893718676028339,
+              "z": -10.437316946922675
+            }
+          }
+        },
+        "nonvisitor_z_mean": {
+          "x_act": -33.743016100684436,
+          "x_test": 0.5741245181001098,
+          "x_noise": 0.11251361901998079,
+          "prognostic": -46.30193243033353
         }
       },
       "oracle_auc_mean": {

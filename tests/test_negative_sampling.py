@@ -145,6 +145,37 @@ def test_uniform_sampling_without_rebalancing_keeps_the_marginal_odds_ratio():
     assert gap < 3 * se
 
 
+def test_expected_balance_shows_the_footprint_only_under_outcome_sampling():
+    # No outcome sampling, every test re-balanced to 85%: the pooled arms are balanced
+    # on all rows exactly, and only the persuaded users missing from the treated
+    # non-visitors leave a gap among non-visitors (negative for activity).
+    d, par, _ = _scenario(K=8, q=1.0)
+    eb = S.expected_balance(d, par, 1.0, S.n_orig_for_release(d, par, 1.0, 14_000_000))
+    for f in ("x_act", "x_test"):
+        assert eb[f]["all_rows"]["z"] == pytest.approx(0.0, abs=1e-6)
+    assert eb["x_act"]["nonvisitors"]["z"] < -5
+    # Heavy sampling: the treated arm looks more active on all rows (the footprint),
+    # and the non-visitor gap is far smaller than the all-rows gap.
+    d, par, _ = _scenario(K=8, q=0.05)
+    eb = S.expected_balance(d, par, 0.05, S.n_orig_for_release(d, par, 0.05, 14_000_000))
+    assert eb["x_act"]["all_rows"]["z"] > 20
+    assert abs(eb["x_act"]["nonvisitors"]["z"]) < 0.25 * eb["x_act"]["all_rows"]["z"]
+
+
+def test_expected_balance_matches_a_sampled_release():
+    d, par, _ = _scenario(K=3, q=0.1)
+    n_orig = S.n_orig_for_release(d, par, 0.1, 3_000_000)
+    eb = S.expected_balance(d, par, 0.1, n_orig)
+    rel = S.sample_release(d, par, 0.1, n_orig, np.random.default_rng(5))
+    t = rel.t.astype(bool)
+    pops = {"all_rows": np.ones(t.size, bool), "nonvisitors": rel.y == 0, "visitors": rel.y == 1}
+    for j, f in enumerate(("x_act", "x_test")):
+        x = rel.x[:, j].astype(np.float64)
+        for pop, m in pops.items():
+            z = R.weighted_balance(x[m], t[m], np.ones(m.sum()))["z"]
+            assert abs(z - eb[f][pop]["z"]) < 4.5, (f, pop)  # z has unit sampling noise
+
+
 def test_covariate_adjustment_is_biased_toward_zero_under_outcome_sampling():
     d, par, _ = _scenario(q=0.1)
     n_orig = S.n_orig_for_release(d, par, 0.1, 800_000)
