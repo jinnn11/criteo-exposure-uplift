@@ -169,44 +169,111 @@ def _ci(ci: list[float], d: int = 1) -> str:
     return f"[{100 * ci[0]:+.{d}f}, {100 * ci[1]:+.{d}f}]"
 
 
+def _share(v: float) -> str:
+    """A footprint share as a whole percent (it can be negative or above 100%)."""
+    return f"{100 * v:.0f}%"
+
+
+def _share_ci(ci: list[float]) -> str:
+    return f"[{100 * ci[0]:.0f}, {100 * ci[1]:.0f}]"
+
+
+MODEL_WORDS = {"lgb": "LightGBM", "logit": "logistic"}
+PROPENSITY_NAMES = {
+    "lgb": "LightGBM propensity",
+    "logit": "logistic propensity",
+    "sens": "less regularized LightGBM propensity",
+    "const": "constant propensity",
+}
+
+
+def _version_words(version: str) -> str:
+    """'ht_logit_r1' -> 'logistic propensity, r = 1'; 'ht_lgb' -> 'LightGBM propensity, plain'."""
+    parts = version.split("_")
+    r = next((p[1:] for p in parts[2:] if p.startswith("r")), None)
+    return f"{PROPENSITY_NAMES[parts[1]]}, " + (f"r = {r}" if r else "plain")
+
+
+def _passed_words(passed: list[str]) -> str:
+    """Which of the two pre-registered propensity models passed the balance check."""
+    if len(passed) == 2:
+        return f"both the {MODEL_WORDS[passed[0]]} and the {MODEL_WORDS[passed[1]]} model passed"
+    if passed:
+        return f"only the {MODEL_WORDS[passed[0]]} model passed"
+    return "neither passed, so the quote is a labelled bound"
+
+
+def _low_by(vals: list[float]) -> str:
+    """'biased low by a to b points' when every value is negative, else a signed range."""
+    lo, hi = min(vals), max(vals)
+    if hi < 0:
+        return f"biased low by {-hi:.1f} to {-lo:.1f} points"
+    return f"off by {lo:+.1f} to {hi:+.1f} points"
+
+
 def render_result0(audit: dict, sim: dict) -> str:
-    """Result 0 in three plain sentences, from results/audit.json and results/pipeline_sim.json."""
-    est = audit["effects"]["estimates"]
+    """Result 0 in three plain sentences, from results/audit.json and results/pipeline_sim.json.
+
+    Sentence 2 gives the footprint share at every assumed non-visitor sampling rate next
+    to the pre-registered quote, because the reading depends on that withheld rate.
+    """
+    est, F = audit["effects"]["estimates"], audit["effects"]["F"]
     ht, dim, adj = est["ht_lgb"], est["dim"], est["aipw_phat"]
-    q = audit["effects"]["F"]["quoted"]
+    others = [est[k]["rel"] for k in ("aipw_085", "lin", "cupac", "poststrat")]
+    v, quoted = F["versions"], F["quoted"]
     checks = audit["design_check"]["models"]
     passed = [m for m in ("lgb", "logit") if checks[m]["passed"]]
     cells = [c for c in sim["cells"] if "fitted" in c]
 
-    def rng(key: str) -> str:
-        b = [c["fitted"]["bias_vs_truth"][key]["bias_pts"] for c in cells]
-        return f"{min(b):+.1f} to {max(b):+.1f} points"
+    def bias(key: str, keep) -> list[float]:
+        return [c["fitted"]["bias_vs_truth"][key]["bias_pts"] for c in cells if keep(c["q"])]
 
+    def per_release(key: str, keep) -> list[float]:
+        return [f for c in cells if keep(c["q"]) for f in c["fitted"]["F"][key]["per_rep"]]
+
+    sampled = lambda q: q < 1  # noqa: E731
+    f_r1 = per_release("ht_lgb_r1", lambda q: q <= 0.3)
+    f_true = per_release("true", lambda q: q <= 0.3)
+    n_neg = sum(f < 0 for f in f_r1)
     s1 = (
         f"On the released file, the ad's relative visit lift is {_pct(ht['rel'])} "
-        f"{_ci(ht['rel_ci95'])} with the design-based estimator (HT-design, the pre-registered "
-        f"primary), {_pct(dim['rel'])} {_ci(dim['rel_ci95'])} with the plain difference in means, "
-        f"and {_pct(adj['rel'])} {_ci(adj['rel_ci95'])} with covariate adjustment (AIPW with the "
-        f"all-rows propensity), all with 95% paired bootstrap intervals."
+        f"{_ci(ht['rel_ci95'])} with the pre-registered design-based estimator (HT-design), "
+        f"{_pct(dim['rel'])} {_ci(dim['rel_ci95'])} with the plain difference in means, and "
+        f"{_pct(adj['rel'])} {_ci(adj['rel_ci95'])} with covariate adjustment (AIPW with the "
+        f"all-rows propensity; the other adjusted estimators give {_pct(min(others))} to "
+        f"{_pct(max(others))}), all with 95% paired bootstrap intervals."
     )
     s2 = (
-        f"The share of the covariate adjustment that is the sampling footprint of the ad's own "
-        f"effect is {100 * q['point']:.0f}% [{100 * q['ci95'][0]:.0f}, {100 * q['ci95'][1]:.0f}] "
-        f"(the most conservative pre-registered version, {q['version']}), which the pre-registered "
-        f'rules read as "{q["reading"]}"; the design propensity '
-        + (
-            f"passed the weighted balance check ({', '.join(passed)})."
-            if passed
-            else "did not pass the weighted balance check, so this share is a labelled bound."
-        )
+        f"The share of that adjustment which is the sampling footprint of the ad's own effect "
+        f"depends on how many non-visitors Criteo kept, which it did not publish: it is "
+        f"{_share(v['ht_lgb']['point'])} {_share_ci(v['ht_lgb']['ci95'])} with plain HT-design, "
+        f"{_share(v['ht_lgb_r20']['point'])} {_share_ci(v['ht_lgb_r20']['ci95'])} if 1 in 20 "
+        f"non-visitors was kept (r = 20), {_share(v['ht_lgb_r5']['point'])} "
+        f"{_share_ci(v['ht_lgb_r5']['ci95'])} if 1 in 5 was kept (r = 5), and "
+        f"{_share(v['ht_lgb_r1']['point'])} {_share_ci(v['ht_lgb_r1']['ci95'])} if none was "
+        f"dropped (r = 1, although Criteo says labels were negatively sampled); the pre-registered "
+        f"rule quotes the smallest version among propensity models that pass the balance check ("
+        + _passed_words(passed)
+        + f"), {_share(quoted['point'])} {_share_ci(quoted['ci95'])} "
+        f'({_version_words(quoted["version"])}), and reads it as "{quoted["reading"]}" '
+        f"(`PREREGISTRATION.md`, A1.6 and {quoted['rule']})."
     )
     s3 = (
-        f"In a simulation of Criteo's documented release pipeline, calibrated to the released "
-        f"file, with a known lift (q from {min(c['q'] for c in cells):g} to "
-        f"{max(c['q'] for c in cells):g}, 3 and 8 pooled tests), the bias against the truth was "
-        f"{rng('aipw_phat')} for covariate adjustment (AIPW), {rng('dim')} for the difference "
-        f"in means, {rng('ht_lgb')} for HT-design, and {rng('ht_lgb_trueq')} for HT-design "
-        f"corrected at the true sampling rate."
+        f"In a simulation of Criteo's documented release pipeline with a known lift (calibrated to "
+        f"the released file's rates; 3 or 8 pooled tests; {min(c['q'] for c in cells):.0%} to "
+        f"{max(c['q'] for c in cells):.0%} of non-visitors kept), covariate adjustment (AIPW) was "
+        f"{_low_by(bias('aipw_phat', sampled))} and the difference in means "
+        f"{_low_by(bias('dim', sampled))} whenever non-visitors were subsampled, HT-design was "
+        f"off by {min(bias('ht_lgb', lambda q: q <= 0.1)):+.1f} to "
+        f"{max(bias('ht_lgb', lambda q: q <= 0.1)):+.1f} points when at most 10% were kept (up to "
+        f"{max(bias('ht_lgb', lambda q: True)):+.1f} points with none dropped), and the r = 1 share "
+        + (
+            "was negative in every"
+            if n_neg == len(f_r1)
+            else f"was negative in {n_neg} of {len(f_r1)}"
+        )
+        + f" simulated release that kept at most 30% although the true share there was "
+        f"{_share(min(f_true))} to {_share(max(f_true))}."
     )
     return "\n\n".join(
         [
@@ -214,6 +281,7 @@ def render_result0(audit: dict, sim: dict) -> str:
             s2,
             s3,
             "Source: `results/audit.json` → `effects`, `design_check`; "
-            "`results/pipeline_sim.json` → `cells` (fitted nuisances; simulated numbers).",
+            "`results/pipeline_sim.json` → `cells` (fitted nuisances; simulated numbers, "
+            "means over 3 releases per cell; the shares are per release).",
         ]
     )
