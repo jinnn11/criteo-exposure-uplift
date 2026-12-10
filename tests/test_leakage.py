@@ -107,3 +107,50 @@ def test_every_saved_nuisance_model_uses_only_the_twelve_features():
             continue
         assert rec["feature_names"] == FEATURES, name
         assert not set(rec["feature_names"]) & set(OUTCOMES + ["treatment"]), name
+
+
+def test_learner_column_lists_and_the_scoring_columns():
+    mod = _train_module()
+    assert "visit" not in mod.LEARNER_COLUMNS["e_cf"]
+    for name, cols in mod.LEARNER_COLUMNS.items():
+        assert "conversion" not in cols, name
+        assert [c for c in cols if c in FEATURES] == FEATURES, name
+    # Scoring reads the features and row IDs only: no assignment, exposure or outcome.
+    assert set(mod.SCORE_COLUMNS) == {"row_id", *FEATURES}
+    # Cross-fitted nuisances use the label and population of their Day 2 counterparts.
+    for name, (label, pop, _, base) in mod.CF_SPECS.items():
+        assert (label, pop) == mod.MODEL_SPECS[base][:2], name
+        assert label in mod.LEARNER_COLUMNS[name], name
+
+
+@pytest.mark.slow
+def test_every_saved_learner_uses_only_the_features_and_t_only_in_the_s_learner():
+    learned = read_json(RESULTS / "learners.json")
+    for name, rec in learned.items():
+        if name.startswith("_") or "feature_names" not in rec:
+            continue
+        expected = [*FEATURES, "treatment"] if name == "s_learner" else FEATURES
+        assert rec["feature_names"] == expected, name
+
+
+@pytest.mark.slow
+def test_selection_is_complete_and_predates_the_evaluation_scores():
+    import hashlib
+
+    import pyarrow.parquet as pq
+
+    sel = read_json(RESULTS / "selection.json")
+    man = read_json(RESULTS / "manifest.json")["evaluation_scores"]
+    assert sel["complete"] is True
+    scored = man["scoring_events"][0]["written_utc"]
+    assert sel["itt"]["written_utc"] <= sel["tau"]["written_utc"] <= scored
+    sha = hashlib.sha256(path("results/selection.json").read_bytes()).hexdigest()
+    assert sha == man["selection_sha256"], "selection.json changed after scoring"
+    scores = path("data/scores/eval_scores.parquet")
+    assert hashlib.sha256(scores.read_bytes()).hexdigest() == man["sha256"]
+    table = pq.read_table(scores, columns=["row_id"])
+    assert np.array_equal(
+        table.column("row_id").to_numpy(), np.load(path("data/splits/eval_ids.npy"))
+    )
+    names = pq.read_schema(scores).names
+    assert not {"treatment", "exposure", "visit", "conversion"} & set(names)

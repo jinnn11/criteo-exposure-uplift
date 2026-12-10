@@ -41,6 +41,13 @@ lightgbm:
     min_data_in_leaf: 200
     max_rounds: 2000
     early_stopping_rounds: 50
+  pseudo_outcome:  # P7's second stage, P8 and P10: L2 regression, otherwise the default settings
+    objective: regression
+    learning_rate: 0.05
+    num_leaves: 63
+    min_data_in_leaf: 200
+    max_rounds: 2000
+    early_stopping_rounds: 50
 
 propensity_clip: [0.75, 0.95]
 
@@ -49,6 +56,14 @@ propensity_clip: [0.75, 0.95]
 tie_break_seed: 1729
 # The DR-Wald learner (P10) uses this floor percentile of ê on validation (A5.4).
 p10_floor_percentile: 1.0
+
+learners:
+  # Training nuisances of the DR (P8) and DR-Wald (P10) pseudo-outcomes are cross-fitted
+  # in two folds of the fit rows, assigned by a hash of fv_key with this salt (distinct
+  # from the split's salts 20261209 and 20261210, so the folds are balanced).
+  crossfit_salt: 20261211
+  # P0's uniform scores (distinct from tie_break_seed, so P0 is not the tie-break order).
+  random_policy_seed: 271828
 
 budgets:
   user_fractions: [0.01, 0.02, 0.05, 0.10, 0.20, 0.50]
@@ -65,6 +80,8 @@ bootstrap:
   headline_reps: 2000
   robustness_reps: 500
   chunk_reps: 25
+  # Report-only bootstrap of the validation selection metrics (04_select.py --stage boot).
+  validation_seed: 20261212
 
 audit:
   # Public count pre-check thresholds (PREREGISTRATION.md, section 0), used verbatim so

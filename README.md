@@ -18,6 +18,7 @@ All results are relative comparisons on Criteo's released (subsampled) data, not
 make setup   # uv sync (Python 3.12)
 make data    # download from Criteo's Hugging Face copy, SHA-256 check, Parquet conversion, contract test
 make audit   # Result 0 audit on the released file
+make train   # split, nuisance models, learners, selection on the validation fold, evaluation scores
 make report  # generated sections of DATA.md from results/*.json
 make test    # unit tests on synthetic data
 ```

@@ -10,7 +10,7 @@ export MKL_NUM_THREADS := $(THREADS)
 export VECLIB_MAXIMUM_THREADS := $(THREADS)
 export NUMEXPR_NUM_THREADS := $(THREADS)
 
-.PHONY: help setup data audit audit-file sim train figures report test test-slow lint format
+.PHONY: help setup data audit audit-file sim train fit select score figures report test test-slow lint format
 
 help:
 	@echo "make setup      uv sync (Python 3.12, locked dependencies)"
@@ -18,13 +18,16 @@ help:
 	@echo "make audit      Result 0: audit-file, then sim"
 	@echo "make audit-file Result 0 audit on the released file (results/audit.json)"
 	@echo "make sim        release-pipeline simulation grid (results/pipeline_sim.json; resumable)"
-	@echo "make train      grouped split and nuisance models (results/splits.json, nuisances.json)"
+	@echo "make train      fit, then select, then score (below)"
+	@echo "make fit        grouped split, nuisance models, learners P5-P8 (results/learners.json)"
+	@echo "make select     ITT* on validation, then P9-P11, then tau_c* (results/selection.json)"
+	@echo "make score      score the evaluation set once (data/scores/eval_scores.parquet)"
 	@echo "make figures    figures from results/*.json (figures/audit.png)"
 	@echo "make report     generated sections of DATA.md from results/*.json"
 	@echo "make test       unit tests on synthetic data (pytest -m 'not slow')"
 	@echo "make test-slow  tests that need the downloaded data"
 	@echo "make lint       ruff check + format check"
-	@echo "Planned: learners and selection in train, evaluate, robust, demo, all"
+	@echo "Planned: evaluate, robust, demo, all"
 
 setup:
 	$(UV) sync
@@ -42,8 +45,21 @@ audit-file:
 sim:
 	$(PY) scripts/02b_pipeline_sim.py
 
-train:
-	$(PY) scripts/03_train.py
+train: fit select score
+
+fit:
+	$(PY) scripts/03_train.py --parts split,nuisances,learners
+
+# tau_c learners need the ITT choice, so selection and fitting alternate; every step
+# refuses to run once the evaluation set has been scored.
+select:
+	$(PY) scripts/04_select.py --stage itt
+	$(PY) scripts/03_train.py --parts tau
+	$(PY) scripts/04_select.py --stage tau
+	$(PY) scripts/04_select.py --stage boot
+
+score:
+	$(PY) scripts/03_train.py --parts score
 
 figures:
 	$(PY) scripts/08_figures.py
