@@ -17,5 +17,28 @@
     "file": "data/interim/features_f64.parquet",
     "bytes": 266111417,
     "sha256": "eda583fa6d34bbfb28abac5381c01fa4ded2614fe697e77767d26e9329355196"
+  },
+  "splits": {
+    "eval_ids.npy": {
+      "sha256": "2aa472c83cd51829f80d5ec5b6c394c485cb555ce68e97aebc6eace5a996538e",
+      "rows": 4198908
+    },
+    "split.npy": {
+      "sha256": "201679a336b577a516a6c0c42cd98b86a2e27eecf7f1e40fcf248dbd5191c93e"
+    }
+  },
+  "_meta": {
+    "splits": {
+      "written_utc": "2026-12-10T01:07:25Z"
+    }
+  },
+  "models": {
+    "p_nv": "9fa33043528bb1c7f7b9bf10b2127a77e292e73b894cb0e18c824b25aff1ac15",
+    "mu0": "aa7100040fba8bc1f5fc94189422c618ccd5ccda3e57cc09cdb8d574613662ed",
+    "mu1": "6449dfab69c2e083a2239575ec6b6580271d03ef390623c0fa17cbc5b4698d60",
+    "e": "4274fe45ee6c6f5bfe599bf4610e0edf62b468c88cca84b751785cd5806b7667",
+    "e_minus": "4727a66a07009f6158b76ab756a6bdd0ceb38953af9f624862c7dafbdc83127f",
+    "a_hat": "ce20b5dfbb141c8278d135e7111fcfac48d2dcecf7fc8556abf176214e365c5d",
+    "p_all": "59f7dbfd5c7497cdcd51bd026a836e3f10ec7f9d618fd6621cf3ec123b6c436d"
   }
 }

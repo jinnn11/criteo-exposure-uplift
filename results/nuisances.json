@@ -1,0 +1,398 @@
+{
+  "p_nv": {
+    "label": "treatment",
+    "population": "non-visitors, both arms",
+    "settings": "propensity_nv",
+    "fit_rows": 7457775,
+    "validation_rows": 1863456,
+    "best_iteration": 477,
+    "validation_auc": 0.5059451350066748,
+    "validation_logloss": 0.4252190989017807,
+    "validation_logloss_constant": 0.4253462133362347,
+    "validation_label_rate": 0.8484745548056943,
+    "validation_mean_prediction": 0.848696339943465,
+    "feature_names": [
+      "f0",
+      "f1",
+      "f2",
+      "f3",
+      "f4",
+      "f5",
+      "f6",
+      "f7",
+      "f8",
+      "f9",
+      "f10",
+      "f11"
+    ],
+    "columns_loaded": [
+      "f0",
+      "f1",
+      "f2",
+      "f3",
+      "f4",
+      "f5",
+      "f6",
+      "f7",
+      "f8",
+      "f9",
+      "f10",
+      "f11",
+      "treatment",
+      "visit"
+    ],
+    "model_sha256": "9fa33043528bb1c7f7b9bf10b2127a77e292e73b894cb0e18c824b25aff1ac15",
+    "seconds": 47.83281588554382,
+    "validation_range": [
+      0.8161892745551819,
+      0.9303694377881294
+    ],
+    "validation_clip_rate": 0.0,
+    "validation_calibration": [
+      {
+        "n": 185721,
+        "mean_pred": 0.8428134503812995,
+        "share_treated": 0.8462694041061593
+      },
+      {
+        "n": 185802,
+        "mean_pred": 0.8450463357686263,
+        "share_treated": 0.8457282483503945
+      },
+      {
+        "n": 187469,
+        "mean_pred": 0.8461818707462847,
+        "share_treated": 0.8448436808218959
+      },
+      {
+        "n": 186342,
+        "mean_pred": 0.8472946733369973,
+        "share_treated": 0.8473559369331659
+      },
+      {
+        "n": 185234,
+        "mean_pred": 0.8481762387986099,
+        "share_treated": 0.8486778885085892
+      },
+      {
+        "n": 186398,
+        "mean_pred": 0.8486664496405372,
+        "share_treated": 0.8489307825191258
+      },
+      {
+        "n": 184891,
+        "mean_pred": 0.8491827647646933,
+        "share_treated": 0.84686653217301
+      },
+      {
+        "n": 188748,
+        "mean_pred": 0.8495427577539402,
+        "share_treated": 0.8492593299001844
+      },
+      {
+        "n": 186505,
+        "mean_pred": 0.8502002319456747,
+        "share_treated": 0.8498753384627757
+      },
+      {
+        "n": 186346,
+        "mean_pred": 0.8598318721391801,
+        "share_treated": 0.8569220696983032
+      }
+    ]
+  },
+  "_meta": {
+    "p_nv": {
+      "written_utc": "2026-12-10T01:08:14Z"
+    },
+    "mu0": {
+      "written_utc": "2026-12-10T01:08:19Z"
+    },
+    "mu1": {
+      "written_utc": "2026-12-10T01:09:06Z"
+    },
+    "e": {
+      "written_utc": "2026-12-10T01:09:58Z"
+    },
+    "e_minus": {
+      "written_utc": "2026-12-10T01:10:42Z"
+    },
+    "a_hat": {
+      "written_utc": "2026-12-10T01:10:46Z"
+    },
+    "p_all": {
+      "written_utc": "2026-12-10T01:10:58Z"
+    }
+  },
+  "mu0": {
+    "label": "visit",
+    "population": "controls",
+    "settings": "default",
+    "fit_rows": 1173417,
+    "validation_rows": 293434,
+    "best_iteration": 118,
+    "validation_auc": 0.9472298967044364,
+    "validation_logloss": 0.08848951590155718,
+    "validation_logloss_constant": 0.1606860157347145,
+    "validation_label_rate": 0.037735913357007024,
+    "validation_mean_prediction": 0.03794740029203464,
+    "feature_names": [
+      "f0",
+      "f1",
+      "f2",
+      "f3",
+      "f4",
+      "f5",
+      "f6",
+      "f7",
+      "f8",
+      "f9",
+      "f10",
+      "f11"
+    ],
+    "columns_loaded": [
+      "f0",
+      "f1",
+      "f2",
+      "f3",
+      "f4",
+      "f5",
+      "f6",
+      "f7",
+      "f8",
+      "f9",
+      "f10",
+      "f11",
+      "treatment",
+      "visit"
+    ],
+    "model_sha256": "aa7100040fba8bc1f5fc94189422c618ccd5ccda3e57cc09cdb8d574613662ed",
+    "seconds": 3.955319881439209
+  },
+  "mu1": {
+    "label": "visit",
+    "population": "treated",
+    "settings": "default",
+    "fit_rows": 6651964,
+    "validation_rows": 1661869,
+    "best_iteration": 484,
+    "validation_auc": 0.9461962768945694,
+    "validation_logloss": 0.10555374679680649,
+    "validation_logloss_constant": 0.1943851638009378,
+    "validation_label_rate": 0.04860431237359864,
+    "validation_mean_prediction": 0.04849586467310047,
+    "feature_names": [
+      "f0",
+      "f1",
+      "f2",
+      "f3",
+      "f4",
+      "f5",
+      "f6",
+      "f7",
+      "f8",
+      "f9",
+      "f10",
+      "f11"
+    ],
+    "columns_loaded": [
+      "f0",
+      "f1",
+      "f2",
+      "f3",
+      "f4",
+      "f5",
+      "f6",
+      "f7",
+      "f8",
+      "f9",
+      "f10",
+      "f11",
+      "treatment",
+      "visit"
+    ],
+    "model_sha256": "6449dfab69c2e083a2239575ec6b6580271d03ef390623c0fa17cbc5b4698d60",
+    "seconds": 46.43603706359863
+  },
+  "e": {
+    "label": "exposure",
+    "population": "treated",
+    "settings": "default",
+    "fit_rows": 6651964,
+    "validation_rows": 1661869,
+    "best_iteration": 598,
+    "validation_auc": 0.9218294293637528,
+    "validation_logloss": 0.09822848893464006,
+    "validation_logloss_constant": 0.1556507267576274,
+    "validation_label_rate": 0.03619298512698654,
+    "validation_mean_prediction": 0.03599001727975375,
+    "feature_names": [
+      "f0",
+      "f1",
+      "f2",
+      "f3",
+      "f4",
+      "f5",
+      "f6",
+      "f7",
+      "f8",
+      "f9",
+      "f10",
+      "f11"
+    ],
+    "columns_loaded": [
+      "f0",
+      "f1",
+      "f2",
+      "f3",
+      "f4",
+      "f5",
+      "f6",
+      "f7",
+      "f8",
+      "f9",
+      "f10",
+      "f11",
+      "treatment",
+      "exposure"
+    ],
+    "model_sha256": "4274fe45ee6c6f5bfe599bf4610e0edf62b468c88cca84b751785cd5806b7667",
+    "seconds": 51.53581404685974
+  },
+  "e_minus": {
+    "label": "exposure",
+    "population": "treated non-visitors",
+    "settings": "default",
+    "fit_rows": 6329366,
+    "validation_rows": 1581095,
+    "best_iteration": 534,
+    "validation_auc": 0.914446177945039,
+    "validation_logloss": 0.07243214701197953,
+    "validation_logloss_constant": 0.1068235501395328,
+    "validation_label_rate": 0.022290248214054183,
+    "validation_mean_prediction": 0.022152948428783636,
+    "feature_names": [
+      "f0",
+      "f1",
+      "f2",
+      "f3",
+      "f4",
+      "f5",
+      "f6",
+      "f7",
+      "f8",
+      "f9",
+      "f10",
+      "f11"
+    ],
+    "columns_loaded": [
+      "f0",
+      "f1",
+      "f2",
+      "f3",
+      "f4",
+      "f5",
+      "f6",
+      "f7",
+      "f8",
+      "f9",
+      "f10",
+      "f11",
+      "treatment",
+      "exposure",
+      "visit"
+    ],
+    "model_sha256": "4727a66a07009f6158b76ab756a6bdd0ceb38953af9f624862c7dafbdc83127f",
+    "seconds": 43.254454135894775
+  },
+  "a_hat": {
+    "label": "exposure",
+    "population": "treated visitors",
+    "settings": "default",
+    "fit_rows": 322598,
+    "validation_rows": 80774,
+    "best_iteration": 227,
+    "validation_auc": 0.8461450927115549,
+    "validation_logloss": 0.43893769141408784,
+    "validation_logloss_constant": 0.6177575805340596,
+    "validation_label_rate": 0.3083294129299032,
+    "validation_mean_prediction": 0.30760920771450423,
+    "feature_names": [
+      "f0",
+      "f1",
+      "f2",
+      "f3",
+      "f4",
+      "f5",
+      "f6",
+      "f7",
+      "f8",
+      "f9",
+      "f10",
+      "f11"
+    ],
+    "columns_loaded": [
+      "f0",
+      "f1",
+      "f2",
+      "f3",
+      "f4",
+      "f5",
+      "f6",
+      "f7",
+      "f8",
+      "f9",
+      "f10",
+      "f11",
+      "treatment",
+      "exposure",
+      "visit"
+    ],
+    "model_sha256": "ce20b5dfbb141c8278d135e7111fcfac48d2dcecf7fc8556abf176214e365c5d",
+    "seconds": 2.68023419380188
+  },
+  "p_all": {
+    "label": "treatment",
+    "population": "all rows",
+    "settings": "default",
+    "fit_rows": 7825381,
+    "validation_rows": 1955303,
+    "best_iteration": 80,
+    "validation_auc": 0.5108044620774604,
+    "validation_logloss": 0.4224442653461578,
+    "validation_logloss_constant": 0.4228320366406208,
+    "validation_label_rate": 0.8499291414169569,
+    "validation_mean_prediction": 0.850049230836945,
+    "feature_names": [
+      "f0",
+      "f1",
+      "f2",
+      "f3",
+      "f4",
+      "f5",
+      "f6",
+      "f7",
+      "f8",
+      "f9",
+      "f10",
+      "f11"
+    ],
+    "columns_loaded": [
+      "f0",
+      "f1",
+      "f2",
+      "f3",
+      "f4",
+      "f5",
+      "f6",
+      "f7",
+      "f8",
+      "f9",
+      "f10",
+      "f11",
+      "treatment"
+    ],
+    "model_sha256": "59f7dbfd5c7497cdcd51bd026a836e3f10ec7f9d618fd6621cf3ec123b6c436d",
+    "seconds": 11.442302227020264
+  }
+}
