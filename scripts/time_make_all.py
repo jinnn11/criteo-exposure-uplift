@@ -2,16 +2,13 @@
 """Run the targets of `make all` one at a time, time each, and write the times, the
 hardware and the size of data/ after each target to a JSON file.
 
-    python3 scripts/time_make_all.py --out PATH [--from TARGET] [--drop-audit-cache]
+    python3 scripts/time_make_all.py --out PATH [--from TARGET] [--to TARGET]
 
 The targets come from the Makefile: the prerequisites of `all`, where a prerequisite whose
 rule has no recipe of its own (`audit`, `train`) is replaced by its own prerequisites, so
 every script-running target is timed on its own. The run stops at the first failing
-target, like make; `--from TARGET` resumes there and keeps the entries already in PATH.
-
-`--drop-audit-cache` deletes data/audit_cache/ (the audit's out-of-fold predictions, about
-3 GB) once `audit-file` has finished. No later target reads it; the option exists to keep a
-second copy of the project's data within a disk budget.
+target, like make; `--from TARGET` resumes there and keeps the entries already in PATH,
+and `--to TARGET` stops after that target, so a run can be done in parts.
 
 Standard library only, so it runs before the project's environment exists.
 """
@@ -24,7 +21,6 @@ import json
 import os
 import platform
 import re
-import shutil
 import subprocess
 import sys
 import time
@@ -106,7 +102,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--out", required=True, help="JSON file for the times (outside data/)")
     ap.add_argument("--from", dest="start", default=None, help="resume at this target")
-    ap.add_argument("--drop-audit-cache", action="store_true")
+    ap.add_argument("--to", dest="stop", default=None, help="stop after this target")
     ap.add_argument("--logs", default="logs/make_all", help="one log file per target")
     args = ap.parse_args()
 
@@ -122,7 +118,9 @@ def main() -> int:
             "targets_in_order": targets,
             "runs": [],
         }
-    todo = targets[targets.index(args.start) :] if args.start else targets
+    first = targets.index(args.start) if args.start else 0
+    last = targets.index(args.stop) + 1 if args.stop else len(targets)
+    todo = targets[first:last]
     logs = ROOT / args.logs
     logs.mkdir(parents=True, exist_ok=True)
 
@@ -147,10 +145,6 @@ def main() -> int:
             load_average_end=os.getloadavg(),
             data_gb_after=data_gb(ROOT),
         )
-        if code == 0 and t == "audit-file" and args.drop_audit_cache:
-            shutil.rmtree(ROOT / "data" / "audit_cache", ignore_errors=True)
-            entry["dropped_audit_cache"] = True
-            entry["data_gb_after_drop"] = data_gb(ROOT)
         rec["runs"].append(entry)
         save()
         print(f"[{entry['finished_utc']}] make {t}: exit {code}, {entry['seconds']} s", flush=True)
