@@ -21,6 +21,7 @@ from ceu.config import RESULTS
 from ceu.data import FEATURES
 from ceu.io import read_json
 from ceu.plotting import ESTIMATOR_FAMILY, GRID, INK, MUTED, ORDINAL_BLUE, SERIES, save, style
+from ceu.report import sim_per_release
 
 # (key in audit.json effects.estimates or None, key in pipeline_sim.json, label, family)
 ROWS = [
@@ -89,6 +90,8 @@ def panel_footprint(ax, audit: dict) -> None:
     ax.set_ylabel("logit p(x) - logit(0.85), all-rows propensity")
     ax.set_title("(b) Footprint test, all rows", loc="left")
     ax.legend(loc="lower right", bbox_to_anchor=(1.0, 0.1), fontsize=7.5)
+    # Keep the outermost bins inside the frame, away from panel (c)'s row labels.
+    ax.margins(x=0.08, y=0.08)
 
 
 def panel_forest(ax, audit: dict) -> None:
@@ -188,17 +191,19 @@ def note_text(audit: dict, sim: dict) -> str:
             ("ht_lgb_r1", "r = 1"),
         )
     )
-    low = [c for c in sim["cells"] if "fitted" in c and c["q"] <= 0.3]
-    f1 = [c["fitted"]["F"]["ht_lgb_r1"]["mean"] for c in low]
-    ft = [c["fitted"]["F"]["true"]["mean"] for c in low]
+    cells = [c for c in sim["cells"] if "fitted" in c]
+    low = lambda qq: qq <= 0.3  # noqa: E731
+    f1 = sim_per_release(cells, "ht_lgb_r1", low)
+    ft = sim_per_release(cells, "true", low)
     return (
         f"Footprint share F of the covariate adjustment (HT-design, LightGBM p_nv): {by_r}.\n"
         f"Pre-registered quote, the smallest version among propensity models that pass the "
         f"balance check: {_pct(q['point'])} {_pct_ci(q['ci95'])} ({q['version']}), read as "
         f'"{q["reading"].split(":")[0]}" (rule {q["rule"]}).\n'
-        f"Simulated releases with q <= 0.3: F at r = 1 is {_pct(min(f1))} to {_pct(max(f1))} "
-        f"while the true share is {_pct(min(ft))} to {_pct(max(ft))}. r is the assumed inverse "
-        f"of q, which Criteo withheld."
+        f"Simulated releases with q <= 0.3 (main grid, {len(f1)} releases, values per release): "
+        f"F at r = 1 is {_pct(min(f1))} to {_pct(max(f1))} while the true share is "
+        f"{_pct(min(ft))} to {_pct(max(ft))}. r is the assumed inverse of q, which Criteo "
+        f"withheld. Panel (d): bias means over each cell's releases (fitted nuisances)."
     )
 
 
@@ -206,8 +211,8 @@ def audit_figure() -> None:
     audit = read_json(RESULTS / "audit.json")
     sim = read_json(RESULTS / "pipeline_sim.json")
     style()
-    fig = plt.figure(figsize=(17, 5.6))
-    gs = fig.add_gridspec(1, 4, width_ratios=[1.0, 1.0, 1.0, 0.9], wspace=0.62)
+    fig = plt.figure(figsize=(18, 5.6))
+    gs = fig.add_gridspec(1, 4, width_ratios=[1.0, 1.0, 1.0, 0.9], wspace=0.75)
     ax = [fig.add_subplot(gs[0, j]) for j in range(4)]
     panel_balance(ax[0], audit)
     panel_footprint(ax[1], audit)

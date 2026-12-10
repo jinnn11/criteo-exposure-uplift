@@ -17,7 +17,7 @@ help:
 	@echo "make data       download + SHA-256 check + Parquet conversion + contract test"
 	@echo "make audit      Result 0: audit-file, then sim"
 	@echo "make audit-file Result 0 audit on the released file (results/audit.json)"
-	@echo "make sim        release-pipeline simulation grid (results/pipeline_sim.json; resumable)"
+	@echo "make sim        simulation grid and its second calibration (results/pipeline_sim.json; cached)"
 	@echo "make train      fit, then select, then score (below)"
 	@echo "make fit        grouped split, nuisance models, learners P5-P8 (results/learners.json)"
 	@echo "make select     ITT* on validation, then P9-P11, then tau_c* (results/selection.json)"
@@ -44,6 +44,7 @@ audit-file:
 
 sim:
 	$(PY) scripts/02b_pipeline_sim.py
+	$(PY) scripts/02b_pipeline_sim.py --variant unequal_arms
 
 train: fit select score
 
