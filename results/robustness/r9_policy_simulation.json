@@ -1572,8 +1572,22 @@
     ]
   },
   "provenance": {
-    "git_head": "3a97617bcda5e0f82a4d7aae23f15ac64b06f4a8",
-    "git_dirty": false,
-    "git_changed_paths": []
+    "git_head": "7ef891a7c92a30032f890b6f7f4f8bb3775f7a7c",
+    "git_dirty": true,
+    "git_changed_paths": [
+      "README.md",
+      "docs/app.js",
+      "docs/index.html",
+      "results/robustness/r1_estimators.json",
+      "results/robustness/r3_duplicates.json",
+      "results/robustness/r7_conversions.json",
+      "results/robustness/r8_lambda_sweep.json",
+      "results/robustness/s4_calibration.json",
+      "scripts/08_figures.py",
+      "src/ceu/readme_report.py",
+      "src/ceu/report.py",
+      "src/ceu/robustness_report.py",
+      "tests/test_demo.py"
+    ]
   }
 }

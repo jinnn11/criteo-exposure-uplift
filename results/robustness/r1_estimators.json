@@ -1,5 +1,5 @@
 {
-  "description": "R1: the H1 and H2 readouts under six estimators of policy value on the evaluation set. HT-design, DiM and AIPW-p\u0302 are the pre-registered three (their point estimates equal results/headline.json; intervals here use the first 500 replicates of the headline draw); HT with p = 0.85, AIPW with p = 0.85 and post-stratification on f6 x f7 bins are report-only. h1: P4 = \u00ea, P4b = \u00ea\u207b; R10 = R(10%), RQ = R_Q, each with the ratio stability rule; h2: G(10%) and the two VPEs per 1,000 paid exposures at an exposure budget of 10% (sets planned with \u00ea). set_composition: the arm and visit composition of the b = 10% sets (point values).",
+  "description": "R1: the H1 and H2 readouts under six estimators of policy value on the evaluation set. HT-design, DiM and AIPW-p\u0302 are the pre-registered three (their point estimates equal results/headline.json; intervals here use the first 500 replicates of the headline draw); HT with p = 0.85, AIPW with p = 0.85 and post-stratification on f6 x f7 bins are report-only. h1: P4 = \u00ea, P4b = \u00ea\u207b; R10 = R(10%), RQ = R_Q, each with the ratio stability rule; h2: G(10%) and the two VPEs per 1,000 paid exposures at an exposure budget of 10% (sets planned with \u00ea). set_composition: the arm and visit composition of the b = 10% sets (point values), with the set-level odds factor (1 - v1)/(1 - v0) and the per-user factor (1 - mu0)/(1 - mu1) that R2(c) applies at r = 1, averaged over the set's treated visitors, control visitors and non-visitors (ceu.robustness.set_composition_stats).",
   "estimators": {
     "ht": "HT-design (primary; p_nv clipped)",
     "dim": "difference in means within the set",
@@ -13,10 +13,17 @@
   "tau_star": "P9_f0.1",
   "evaluation_users": 4198908,
   "provenance": {
-    "git_head": "db42270b95fc7bd4efbf50e70fe7f5f5a39ca73c",
+    "git_head": "7ef891a7c92a30032f890b6f7f4f8bb3775f7a7c",
     "git_dirty": true,
     "git_changed_paths": [
-      "results/robustness/"
+      "README.md",
+      "docs/app.js",
+      "docs/index.html",
+      "scripts/08_figures.py",
+      "src/ceu/readme_report.py",
+      "src/ceu/report.py",
+      "src/ceu/robustness_report.py",
+      "tests/test_demo.py"
     ],
     "inputs_verified": {
       "eval_scores_sha256": "01f67263ee0188204712a2511a7dd94a9f6033e5f9a5d99ffabe3e69f39b0586",
@@ -1140,8 +1147,12 @@
       "visit_rate_odds_factor_1mv1_over_1mv0": 0.7216232176953871,
       "mean_mu0": 0.3286950690344123,
       "mean_mu1": 0.5249002798384823,
+      "r2c_r1_factor_mean_treated_visitors": 1.53247742625216,
+      "r2c_r1_factor_mean_control_visitors": 1.5030016834615252,
+      "r2c_r1_factor_mean_nonvisitors": 1.4185514746796022,
       "dim_itt_per_1000_users": 181.8791381412466,
-      "ht_itt_per_1000_users": 319.13306069720153
+      "ht_itt_per_1000_users": 319.13306069720153,
+      "ht_r2c_r1_itt_per_1000_users": 195.40071037622087
     },
     "tau_star": {
       "users": 2052653,
@@ -1156,8 +1167,12 @@
       "visit_rate_odds_factor_1mv1_over_1mv0": 0.9961256030077789,
       "mean_mu0": 0.017528688189744273,
       "mean_mu1": 0.02017396531803573,
+      "r2c_r1_factor_mean_treated_visitors": 1.1362009821262706,
+      "r2c_r1_factor_mean_control_visitors": 1.0985681757637107,
+      "r2c_r1_factor_mean_nonvisitors": 1.0027995729764019,
       "dim_itt_per_1000_users": 3.8107893450476036,
-      "ht_itt_per_1000_users": 3.902075086833785
+      "ht_itt_per_1000_users": 3.902075086833785,
+      "ht_r2c_r1_itt_per_1000_users": 2.1876420293841896
     },
     "all_users": {
       "users": 4198908,
@@ -1172,8 +1187,12 @@
       "visit_rate_odds_factor_1mv1_over_1mv0": 0.9891109164573527,
       "mean_mu0": 0.04071337270089637,
       "mean_mu1": 0.048074064267972026,
+      "r2c_r1_factor_mean_treated_visitors": 1.1241877922423522,
+      "r2c_r1_factor_mean_control_visitors": 1.0916289951683114,
+      "r2c_r1_factor_mean_nonvisitors": 1.007942408081072,
       "dim_itt_per_1000_users": 10.473903165637635,
-      "ht_itt_per_1000_users": 10.765333420098674
+      "ht_itt_per_1000_users": 10.765333420098674,
+      "ht_r2c_r1_itt_per_1000_users": 7.088976989417327
     }
   }
 }
