@@ -103,7 +103,8 @@ def panel_footprint(ax, audit: dict) -> None:
     ax.set_xlabel("log[(1 - mu0(x)) / (1 - mu1(x))], out-of-fold")
     ax.set_ylabel("logit p(x) - logit(0.85), all-rows propensity")
     ax.set_title("(b) Footprint test, all rows", loc="left")
-    ax.legend(loc="lower right", bbox_to_anchor=(1.0, 0.1), fontsize=7.5)
+    # Under the slope note, clear of the zero line and the fitted line.
+    ax.legend(loc="upper left", bbox_to_anchor=(0.0, 0.88), fontsize=7.5)
     # Keep the outermost bins inside the frame, away from panel (c)'s row labels.
     ax.margins(x=0.08, y=0.08)
 
