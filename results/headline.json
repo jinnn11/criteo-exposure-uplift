@@ -458,45 +458,111 @@
     "robustness": {
       "R_10": {
         "P4": {
-          "compared": "share",
+          "compared": [
+            "share",
+            "paired_difference_reach_minus_itt"
+          ],
           "ci_sign_by_estimator": {
-            "ht": 1,
-            "dim": 1,
-            "aipw": 1
+            "share": {
+              "ht": 1,
+              "dim": 1,
+              "aipw": 1
+            },
+            "paired_difference_reach_minus_itt": {
+              "ht": -1,
+              "dim": 0,
+              "aipw": -1
+            }
           },
-          "label": "robust"
+          "flips": [
+            {
+              "quantity": "paired_difference_reach_minus_itt",
+              "estimator": "dim",
+              "ci_sign": 0,
+              "primary_ci_sign": -1
+            }
+          ],
+          "label": "not robust"
         },
         "P4b": {
-          "compared": "share",
+          "compared": [
+            "share",
+            "paired_difference_reach_minus_itt"
+          ],
           "ci_sign_by_estimator": {
-            "ht": 1,
-            "dim": 1,
-            "aipw": 1
+            "share": {
+              "ht": 1,
+              "dim": 1,
+              "aipw": 1
+            },
+            "paired_difference_reach_minus_itt": {
+              "ht": -1,
+              "dim": 0,
+              "aipw": -1
+            }
           },
-          "label": "robust"
+          "flips": [
+            {
+              "quantity": "paired_difference_reach_minus_itt",
+              "estimator": "dim",
+              "ci_sign": 0,
+              "primary_ci_sign": -1
+            }
+          ],
+          "label": "not robust"
         }
       },
       "R_Q": {
         "P4": {
-          "compared": "share",
+          "compared": [
+            "share",
+            "paired_difference_reach_minus_itt"
+          ],
           "ci_sign_by_estimator": {
-            "ht": 1,
-            "dim": 1,
-            "aipw": 1
+            "share": {
+              "ht": 1,
+              "dim": 1,
+              "aipw": 1
+            },
+            "paired_difference_reach_minus_itt": {
+              "ht": 0,
+              "dim": 0,
+              "aipw": 0
+            }
           },
+          "flips": [],
           "label": "robust"
         },
         "P4b": {
-          "compared": "share",
+          "compared": [
+            "share",
+            "paired_difference_reach_minus_itt"
+          ],
           "ci_sign_by_estimator": {
-            "ht": 1,
-            "dim": 1,
-            "aipw": 1
+            "share": {
+              "ht": 1,
+              "dim": 1,
+              "aipw": 1
+            },
+            "paired_difference_reach_minus_itt": {
+              "ht": -1,
+              "dim": 0,
+              "aipw": -1
+            }
           },
-          "label": "robust"
+          "flips": [
+            {
+              "quantity": "paired_difference_reach_minus_itt",
+              "estimator": "dim",
+              "ci_sign": 0,
+              "primary_ci_sign": -1
+            }
+          ],
+          "label": "not robust"
         }
       }
     },
+    "robustness_rule": "PREREGISTRATION.md, section 2: a conclusion whose direction or significance flips between HT-design and DiM or AIPW-p\u0302 is 'not robust'. Compared per readout (ceu.evaluation.h1_robustness): reach reproduces part of ITT*'s value above random (the share against 0); reach falls short of, matches or exceeds ITT* (the paired difference reach \u2212 ITT* against 0). The share is compared only when every estimator's ratio is stable. Corrected after the Day 4 results, when the first version compared the share alone (docs/decisions.md, review fixes after Day 4).",
     "values_ht": {
       "P0": {
         "value_0.1": {
@@ -1466,6 +1532,61 @@
         }
       }
     },
+    "cell_spec": {
+      "description": "Amendment 1, A3: cell -> [estimator, set group, r]; 'be' = sets planned with e (primary), 'br{r}' = sets planned with the R2 cost model e_r",
+      "cells": {
+        "ht_r1": [
+          "ht",
+          "be",
+          1
+        ],
+        "ht_r5": [
+          "ht",
+          "br5",
+          5
+        ],
+        "ht_r20": [
+          "ht",
+          "br20",
+          20
+        ],
+        "htc_r1": [
+          "htc",
+          "be",
+          1
+        ],
+        "htc_r5": [
+          "htc",
+          "br5",
+          5
+        ],
+        "htc_r20": [
+          "htc",
+          "br20",
+          20
+        ],
+        "aipw_r1": [
+          "aipw",
+          "be",
+          1
+        ],
+        "aipw_r5": [
+          "aipw",
+          "br5",
+          5
+        ],
+        "aipw_r20": [
+          "aipw",
+          "br20",
+          20
+        ],
+        "dim_r1": [
+          "dim",
+          "be",
+          1
+        ]
+      }
+    },
     "decision": {
       "reading": "not_robust",
       "robust": false,
@@ -1503,6 +1624,145 @@
       },
       "ht_r2a_sign_differs_between_r1_and_r20": false,
       "crossing_r": null
+    },
+    "r2c_clip_rates": {
+      "description": "Share of users whose R2(c)-corrected propensity (p_nv's odds times (1 - mu_0,r)/(1 - mu_1,r), training outcome models) lies outside the clip interval and is changed by the clip; over the evaluation set and on ITT*'s and tau_c*'s sets at the primary exposure budget (planned with e at r = 1, with e_r otherwise). Uses scores only, no outcome.",
+      "clip": [
+        0.75,
+        0.95
+      ],
+      "by_r": {
+        "1": {
+          "sets": "be",
+          "all_users": {
+            "users": 4198908,
+            "clipped_users": 672,
+            "clip_rate": 0.00016004161081881288,
+            "min": 0.7029714453130407,
+            "max": 0.9756557298887949
+          },
+          "itt_star_set": {
+            "policy": "P8",
+            "users": 26913,
+            "clipped_users": 613,
+            "clip_rate": 0.022777096570430647,
+            "min": 0.8281748197226044,
+            "max": 0.9756557298887949
+          },
+          "tau_star_set": {
+            "policy": "P9_f0.1",
+            "users": 2052653,
+            "clipped_users": 195,
+            "clip_rate": 9.499900860008973e-05,
+            "min": 0.7536946204493304,
+            "max": 0.9737721025724015
+          }
+        },
+        "2": {
+          "sets": "br2",
+          "all_users": {
+            "users": 4198908,
+            "clipped_users": 223,
+            "clip_rate": 5.3109046447314395e-05,
+            "min": 0.7397787446067182,
+            "max": 0.9676925593949738
+          },
+          "itt_star_set": {
+            "policy": "P8",
+            "users": 33929,
+            "clipped_users": 207,
+            "clip_rate": 0.006100975566624422,
+            "min": 0.8292387168625848,
+            "max": 0.9676925593949738
+          },
+          "tau_star_set": {
+            "policy": "P9_f0.1",
+            "users": 2089519,
+            "clipped_users": 59,
+            "clip_rate": 2.8236163442399902e-05,
+            "min": 0.7849629055835394,
+            "max": 0.965179096002308
+          }
+        },
+        "5": {
+          "sets": "br5",
+          "all_users": {
+            "users": 4198908,
+            "clipped_users": 6,
+            "clip_rate": 1.4289429537394007e-06,
+            "min": 0.7832178502772841,
+            "max": 0.9540551045105231
+          },
+          "itt_star_set": {
+            "policy": "P8",
+            "users": 43421,
+            "clipped_users": 5,
+            "clip_rate": 0.00011515165472927847,
+            "min": 0.8259025592870401,
+            "max": 0.9538529916741033
+          },
+          "tau_star_set": {
+            "policy": "P9_f0.1",
+            "users": 2157267,
+            "clipped_users": 2,
+            "clip_rate": 9.270989636424235e-07,
+            "min": 0.8154430231432588,
+            "max": 0.9512745405448839
+          }
+        },
+        "10": {
+          "sets": "br10",
+          "all_users": {
+            "users": 4198908,
+            "clipped_users": 0,
+            "clip_rate": 0.0,
+            "min": 0.8058174756210221,
+            "max": 0.9435057899121178
+          },
+          "itt_star_set": {
+            "policy": "P8",
+            "users": 48656,
+            "clipped_users": 0,
+            "clip_rate": 0.0,
+            "min": 0.8247494329956987,
+            "max": 0.9435057899121178
+          },
+          "tau_star_set": {
+            "policy": "P9_f0.1",
+            "users": 2193414,
+            "clipped_users": 0,
+            "clip_rate": 0.0,
+            "min": 0.8208484177318467,
+            "max": 0.9415376191378966
+          }
+        },
+        "20": {
+          "sets": "br20",
+          "all_users": {
+            "users": 4198908,
+            "clipped_users": 0,
+            "clip_rate": 0.0,
+            "min": 0.8182125796644041,
+            "max": 0.9354771299963422
+          },
+          "itt_star_set": {
+            "policy": "P8",
+            "users": 52078,
+            "clipped_users": 0,
+            "clip_rate": 0.0,
+            "min": 0.8241078206429759,
+            "max": 0.9354771299963422
+          },
+          "tau_star_set": {
+            "policy": "P9_f0.1",
+            "users": 2208224,
+            "clipped_users": 0,
+            "clip_rate": 0.0,
+            "min": 0.8207376805217144,
+            "max": 0.9343152319813257
+          }
+        }
+      }
     },
     "curve_ht_r1": {
       "0.01": {
@@ -3534,7 +3794,7 @@
       "45f7813807c4570ffa6ead6eaf2fc7c2e9d9c52b 2026-12-09 Amend the pre-registration before any effect estimate",
       "1efd0bebb3467fa300305a12d0b88b920e85a84b 2026-12-09 Narrow the \"both\" reading of the footprint share in a second amendment"
     ],
-    "evaluation_code_commit": "6eb82a466d007166560d523a506585d8fb745276",
+    "evaluation_code_commit": "8fb382aa8556a0c9654ead5747109a205b97fca3",
     "inputs_verified": {
       "eval_scores_sha256": "01f67263ee0188204712a2511a7dd94a9f6033e5f9a5d99ffabe3e69f39b0586",
       "selection_sha256": "04e4a37028409d6bd373f2bed49317444a9856f4d78c8bb634efa26e1ecd9324",

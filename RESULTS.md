@@ -8,7 +8,7 @@
 - Pre-registration: `PREREGISTRATION.md` was first committed at `db63e78` (2026-12-09); later commits to it (the dated amendments under Deviations): `45f7813` (2026-12-09), `1efd0be` (2026-12-09).
 - Evaluation set: 4,198,908 users (3,568,822 treated, 630,086 controls; 197,476 visitors; 128,134 exposed), held out from every policy's fit and from the selection (only AIPW-p̂'s evaluation nuisances are cross-fitted on it). p̂_nv is clipped to [0.75, 0.95]; no evaluation user's p̂_nv lies outside it.
 - Selected on the validation fold before the evaluation set was scored: ITT* = DR-learner (P8); τc* = per-exposure ratio, floor at the 0.1th percentile of e (validation) (P9_f0.1).
-- Order of events, from times and hashes recorded when each step ran (not file times): ITT* selected at 2026-12-10T02:53:28Z, τc* selected at 2026-12-10T02:54:42Z, evaluation set scored once at 2026-12-10T03:02:09Z. Before each evaluation stage, `results/selection.json` still had the SHA-256 recorded at scoring (`04e4a3702840`), the scores file had its recorded SHA-256 (`01f67263ee01`), and every stage ran from committed code (check, nuisances, sums at `e4fcd6b`; aggregate at `6eb82a4`; `results/manifest.json` → `evaluation.events`).
+- Order of events, from times and hashes recorded when each step ran (not file times): ITT* selected at 2026-12-10T02:53:28Z, τc* selected at 2026-12-10T02:54:42Z, evaluation set scored once at 2026-12-10T03:02:09Z. Before each evaluation stage, `results/selection.json` still had the SHA-256 recorded at scoring (`04e4a3702840`), the scores file had its recorded SHA-256 (`01f67263ee01`), and every stage ran from committed code (check, nuisances, sums at `e4fcd6b`; aggregate at `8fb382a`; `results/manifest.json` → `evaluation.events`).
 - Uncertainty: paired Poisson bootstrap over evaluation users, 2,000 replicates (seed 20261215), the same weight draw for every policy, sets fixed at their full-sample cut points, 95% percentile intervals; ratios are computed within each replicate.
 
 Source: `results/headline.json` → `set`, `selection`, `bootstrap`, `provenance`.
@@ -30,6 +30,15 @@ The primary estimator was fixed before this audit and stays primary whatever it 
 On the released file, the ad's relative visit lift is +27.7% [+26.7, +28.6] with the pre-registered design-based estimator (HT-design), +27.1% [+26.1, +28.0] with the plain difference in means, and +18.5% [+17.7, +19.2] with covariate adjustment (AIPW with the all-rows propensity; the other adjusted estimators give +15.2% to +24.3%), all with 95% paired bootstrap intervals. The paired differences, in points of relative lift, are +0.66 [+0.46, +0.86] for HT-design minus the difference in means, +9.28 [+8.74, +9.83] for HT-design minus AIPW and +8.62 [+8.11, +9.15] for the difference in means minus AIPW.
 
 The share of that adjustment which is the sampling footprint of the ad's own effect depends on how many non-visitors Criteo kept, which it did not publish: it is 106% [104, 108] with plain HT-design, 93% [91, 95] if 1 in 20 non-visitors was kept (r = 20), 63% [60, 66] if 1 in 5 was kept (r = 5), and -19% [-27, -12] if none was dropped (r = 1, although Criteo says labels were negatively sampled). The pre-registered rule quotes the smallest version among the propensity models that pass the balance check (every weighted |z| below 5 among non-visitors); both the LightGBM and the logistic model passed (LightGBM: largest weighted z -1.2 (f4), fold-nested weighted two-sample AUC 0.5010 [0.5006, 0.5014], calibration slope 0.76 over deciles of p (1.00 by logistic recalibration); logistic: largest weighted z -4.3 (f4), fold-nested weighted two-sample AUC 0.5044 [0.5040, 0.5049], calibration slope 0.87 over deciles of p (0.97 by logistic recalibration); the two-sample AUCs and calibration slopes are report-only). The quote is -26% [-34, -19] (logistic propensity, r = 1), read as "near 0%: the imbalance is real confounding, and the adjusted number is the better guide" (`PREREGISTRATION.md`, A1.6 and A2.4).
+
+Every version of the footprint share, with 95% paired bootstrap intervals (the pre-registered quote in bold; r is the assumed weight of a non-visitor, r = 1 meaning none was dropped):
+
+| Propensity | Balance check (largest weighted \|z\|) | Plain HT-design | HT-design R2(c), r = 20 | HT-design R2(c), r = 5 | HT-design R2(c), r = 1 |
+|---|---|---|---|---|---|
+| LightGBM (primary) | passed (1.2) | 106% [104, 108] | 93% [91, 95] | 63% [60, 66] | -19% [-27, -12] |
+| logistic (cross-check, A1.3) | passed (4.3) | 101% [99, 103] | 88% [85, 90] | 57% [53, 60] | **-26% [-34, -19]** |
+| less regularized LightGBM (report-only, A1.5) | passed (2.2) | 106% [104, 108] | 94% [91, 96] | 64% [61, 67] | -17% [-24, -10] |
+| constant, F_null (A1.4) | failed (31.7) | 115% [113, 117] | 102% [100, 104] | 72% [70, 75] | -7% [-14, -1] |
 
 That reading comes from rule A2.4 alone. Section 9 of `PREREGISTRATION.md` gives the real-confounding reading only to a near-0% share that the simulation fails to reproduce, and it then reports that HT-design and AIPW agree. Neither holds here: the main simulation grid below reproduces a negative r = 1 share (in every simulated release that kept at most 30% of non-visitors) while the true share there is 116% to 158%, and HT-design and AIPW differ by +9.28 [+8.74, +9.83] points; at r = 1, HT-design sits below AIPW (-1.55 [-2.06, -1.02] points with the LightGBM propensity, -2.13 [-2.66, -1.61] with the logistic one).
 
@@ -53,16 +62,29 @@ R(u) is the share of the best ITT learner's value above random targeting, at a u
 <!-- BEGIN GENERATED: h1 -->
 | Readout | Reach model | HT-design (primary) | DiM | AIPW-p̂ | Label (section 2) |
 |---|---|---|---|---|---|
-| R(10%) | ê (P4) | 95.7% [93.3, 98.2] | 99.4% [95.8, 103.4] | 94.1% [91.2, 97.1] | robust |
-| R(10%) | ê⁻ (P4b) | 83.9% [81.2, 86.9] | 100.4% [95.8, 105.6] | 86.4% [83.0, 90.0] | robust |
+| R(10%) | ê (P4) | 95.7% [93.3, 98.2] | 99.4% [95.8, 103.4] | 94.1% [91.2, 97.1] | not robust |
+| R(10%) | ê⁻ (P4b) | 83.9% [81.2, 86.9] | 100.4% [95.8, 105.6] | 86.4% [83.0, 90.0] | not robust |
 | R_Q | ê (P4) | 100.0% [97.5, 102.3] | 100.0% [96.9, 103.0] | 99.0% [96.3, 101.5] | robust |
-| R_Q | ê⁻ (P4b) | 94.1% [91.7, 96.3] | 100.0% [96.9, 103.1] | 95.1% [92.5, 97.7] | robust |
+| R_Q | ê⁻ (P4b) | 94.1% [91.7, 96.3] | 100.0% [96.9, 103.1] | 95.1% [92.5, 97.7] | not robust |
 
 *Estimator: as named per column; R2(c) not applied; r = 1; N = 4,198,908 evaluation users; policies selected on the validation fold; user budget u = 10% (R(10%)) and the Qini over u = 1%, ..., 100% (R_Q)*
 
-The label compares the reported quantity (the share, or the paired difference when a ratio is unstable for any estimator) across the three estimators: a change of sign or of significance between HT-design and DiM or AIPW-p̂ is "not robust".
+Paired difference reach − ITT* (per 1,000 users: V(10%) for R(10%), the Qini for R_Q):
 
-**Headline (HT-design, ITT* = DR-learner):** R(10%) = 83.9% [81.2, 86.9] with ê⁻ (P4b) (the smaller of the two reach models; the share not reproduced by reach is 16.1% [13.1, 18.8]); R_Q = 94.1% [91.7, 96.3] with ê⁻ (P4b) (the smaller of the two reach models; the share not reproduced by reach is 5.9% [3.7, 8.3]).
+| Readout | Reach model | HT-design (primary) | DiM | AIPW-p̂ |
+|---|---|---|---|---|
+| R(10%) | ê (P4) | -0.33 [-0.53, -0.13] | -0.03 [-0.23, +0.18] | -0.30 [-0.46, -0.15] |
+| R(10%) | ê⁻ (P4b) | -1.23 [-1.48, -0.98] | +0.02 [-0.23, +0.29] | -0.70 [-0.90, -0.50] |
+| R_Q | ê (P4) | -0.00 [-0.12, +0.10] | -0.00 [-0.12, +0.11] | -0.03 [-0.12, +0.05] |
+| R_Q | ê⁻ (P4b) | -0.27 [-0.39, -0.16] | +0.00 [-0.12, +0.11] | -0.15 [-0.24, -0.07] |
+
+*Estimator: as named per column; R2(c) not applied; r = 1; N = 4,198,908 evaluation users; policies selected on the validation fold; the same readouts as the table above*
+
+The label compares two conclusions between HT-design and each of DiM and AIPW-p̂ (`PREREGISTRATION.md`, section 2): that reach reproduces part of ITT*'s value above random (the share's CI against 0, when every estimator's ratio is stable) and whether reach falls short of ITT* (the CI of the paired difference reach − ITT* against 0). A change of direction or of significance in either is "not robust". The second comparison was added after these results were first reported (Deviations).
+
+Not robust: R(10%) with ê (P4), R(10%) with ê⁻ (P4b) and R_Q with ê⁻ (P4b), because the CI of the paired difference reach − ITT* lies below 0 under HT-design but includes 0 under DiM. In every row the share's CI lies above 0 under all three estimators: that reach reproduces part of ITT*'s value holds whichever estimator is used.
+
+**Headline** (HT-design, ITT* = DR-learner): R(10%) = 83.9% [81.2, 86.9] with ê⁻ (P4b) (the smaller of the two reach models); whether reach falls short of ITT* at all is not robust: under DiM the share is 100.4% [95.8, 105.6] and reach − ITT* is +0.02 [-0.23, +0.29]. R_Q = 94.1% [91.7, 96.3] with ê⁻ (P4b) (the smaller of the two reach models); whether reach falls short of ITT* at all is not robust: under DiM the share is 100.0% [96.9, 103.1] and reach − ITT* is +0.00 [-0.12, +0.11].
 
 R(u) at the other user budgets (curve), HT-design:
 
@@ -124,7 +146,21 @@ The ten cells that decide robustness (Amendment 1, A3), each with the full boots
 
 *Estimator: as named per row; R2(c) applied only in the `htc` rows; r = as named per row; N = 4,198,908 evaluation users; policies selected on the validation fold*
 
-**Reading (Amendment 1, A3): not robust.** The ten CIs do not all exclude 0 with one sign, not all of them include 0, and the HT-design R2(a) point estimate keeps its sign from r = 1 to r = 20. CI above 0: `dim_r1`; CI includes 0: `ht_r1`, `ht_r5`, `ht_r20`, `htc_r1`, `htc_r5`, `htc_r20`, `aipw_r1`, `aipw_r5`, `aipw_r20`. The upper end of the primary cell's CI is 46.85 incremental visits per 1,000 paid exposures.
+**Reading (Amendment 1, A3): not robust.** The ten CIs do not all exclude 0 with one sign, not all of them include 0, and the HT-design R2(a) point estimate keeps its sign from r = 1 to r = 20. CI above 0: `dim_r1`; CI includes 0: `ht_r1`, `ht_r5`, `ht_r20`, `htc_r1`, `htc_r5`, `htc_r20`, `aipw_r1`, `aipw_r5`, `aipw_r20`. The null reading, and with it a bound on the gain, does not apply.
+
+Incremental visits per 1,000 paid exposures behind the four r = 1 cells (b = 10%, sets planned with ê): ITT* (P8): 553.27 [521.93, 582.91] under HT-design, 352.31 [307.75, 396.43] under HT-design R2(c), 347.64 [313.88, 378.63] under AIPW-p̂ and 328.32 [289.90, 362.75] under DiM; the other three estimators give 328.32 to 352.31 against HT-design's 553.27. τc* (P9_f0.1): 527.63 [464.77, 595.99] under HT-design, 301.46 [232.76, 375.05] under HT-design R2(c), 362.24 [306.67, 419.70] under AIPW-p̂ and 510.76 [448.22, 577.38] under DiM; the other three estimators give 301.46 to 510.76 against HT-design's 527.63.
+
+R2(c)'s corrected propensity lies outside [0.75, 0.95], so the clip changes it, for these shares of users (scores only):
+
+| r | Sets | ITT*'s set at b = 10% | τc*'s set at b = 10% | All evaluation users | Largest value on ITT*'s set |
+|---|---|---|---|---|---|
+| 1 | planned with ê | 2.3% (613 of 26,913) | 0.0095% (195 of 2,052,653) | 0.016% (672 of 4,198,908) | 0.976 |
+| 2 | planned with e_r | 0.61% (207 of 33,929) | 0.0028% (59 of 2,089,519) | 0.0053% (223 of 4,198,908) | 0.968 |
+| 5 | planned with e_r | 0.012% (5 of 43,421) | 0.000093% (2 of 2,157,267) | 0.00014% (6 of 4,198,908) | 0.954 |
+| 10 | planned with e_r | 0% (0 of 48,656) | 0% (0 of 2,193,414) | 0% (0 of 4,198,908) | 0.944 |
+| 20 | planned with e_r | 0% (0 of 52,078) | 0% (0 of 2,208,224) | 0% (0 of 4,198,908) | 0.935 |
+
+*Estimator: HT-design R2(c); R2(c) applied; r = as named per row; N = 4,198,908 evaluation users; policies selected on the validation fold; sets planned with ê at r = 1, as in the rule cells, and with e_r at the other r*
 
 HT-design R2(a) point estimate of G(10%) by r: 1: -25.64, 2: -32.62, 5: -20.94, 10: -11.69, 20: -5.79 (r = 1 is the primary cell, sets planned with ê; the other r use sets planned with e_r).
 
@@ -137,7 +173,7 @@ HT-design R2(a) point estimate of G(10%) by r: 1: -25.64, 2: -32.62, 5: -20.94, 
 | 20.0% | +38.63 [-0.48, +79.37] | +7.8% [-0.1, +16.3] |
 | 50.0% | +33.84 [+15.15, +53.80] | +8.0% [+3.5, +12.8] |
 
-*Estimator: HT-design; R2(c) not applied; r = 1; N = 4,198,908 evaluation users; policies selected on the validation fold; sets planned with ê*
+*Estimator: HT-design; R2(c) not applied; r = 1; N = 4,198,908 evaluation users; policies selected on the validation fold; sets planned with ê. Budgets other than 10.0% are report-only: not part of the A3 rule; 5 comparisons with no multiplicity adjustment; not for headline use*
 
 Incremental visits per 1,000 paid exposures by ranking and budget:
 
@@ -157,7 +193,7 @@ Other per-exposure rankings and the λ sweep (P11), at b = 10%, minus ITT*:
 
 | Ranking | VPE − VPE(ITT*) |
 |---|---|
-| per-exposure ratio, floor at the 0.1th percentile of e (validation) (P9_f0.1) | -25.64 [-88.19, +46.85] |
+| per-exposure ratio, floor at the 0.1th percentile of e (validation) (P9_f0.1) (τc*: the primary G(10%)) | -25.64 [-88.19, +46.85] |
 | per-exposure ratio, floor at the 1st percentile of e (validation) (P9_f1) | -25.64 [-88.19, +46.85] |
 | per-exposure ratio, floor at the 5th percentile of e (validation) (P9_f5) | -25.64 [-88.19, +46.85] |
 | per-exposure DR-Wald, floor at the 1st percentile of e (validation) (P10) | -197.80 [-254.57, -141.86] |
@@ -165,7 +201,7 @@ Other per-exposure rankings and the λ sweep (P11), at b = 10%, minus ITT*:
 | mixed cost, lambda = 0.03 (P11_l0.03) | +57.47 [+12.95, +103.53] |
 | mixed cost, lambda = 0.1 (P11_l0.1) | +31.96 [-0.91, +65.14] |
 
-*Estimator: HT-design; R2(c) not applied; r = 1; N = 4,198,908 evaluation users; policies selected on the validation fold; sets planned with ê*
+*Estimator: HT-design; R2(c) not applied; r = 1; N = 4,198,908 evaluation users; policies selected on the validation fold; sets planned with ê. Rows other than the primary G(10%) are report-only: not part of the A3 rule; 6 comparisons with no multiplicity adjustment; not for headline use; other budgets in `results/headline.json` → `h2.vpe_minus_itt_star_ht_r1`*
 
 Source: `results/headline.json` → `h2`; `results/bootstrap_ci.json` → `policies`.
 <!-- END GENERATED: h2 -->
@@ -265,7 +301,7 @@ G(10%) = VPE(τc*) − VPE(ITT*) per 1,000 paid exposures when every non-visitor
 | 10 | -11.69 [-23.99, +1.28] | -10.82 [-23.34, +2.38] | -12.96 [-28.65, +3.42] | +6.47 [-7.12, +20.58] |
 | 20 | -5.79 [-12.40, +1.06] | -5.48 [-12.08, +1.44] | -5.69 [-14.40, +3.23] | +3.57 [-3.78, +11.14] |
 
-*Estimator: as named per column; R2(c) applied only in the HT-design R2(c) column; r = as named per row; N = 4,198,908 evaluation users; policies selected on the validation fold; sets planned with e_r*
+*Estimator: as named per column; R2(c) applied only in the HT-design R2(c) column; r = as named per row; N = 4,198,908 evaluation users; policies selected on the validation fold; sets planned with e_r. The HT-design, HT-design R2(c) and AIPW-p̂ cells at r = 5 and 20 are A3 rule cells (above); the other cells are report-only: not part of the A3 rule; 14 comparisons with no multiplicity adjustment; not for headline use*
 
 R(10%) for the reach models, and the value of targeting everyone, at each r:
 
@@ -289,7 +325,7 @@ R2(b), report-only: per-exposure ranking minus T-learner ranking, both re-derive
 | 10 | +36.30 [+22.36, +49.52] | +32.17 [+18.26, +45.49] |
 | 20 | +20.94 [+13.76, +28.13] | +19.93 [+12.80, +27.14] |
 
-*Estimator: as named per column; R2(c) applied only in the HT-design R2(c) column; r = as named per row; N = 4,198,908 evaluation users; policies selected on the validation fold; sets planned with e_r*
+*Estimator: as named per column; R2(c) applied only in the HT-design R2(c) column; r = as named per row; N = 4,198,908 evaluation users; policies selected on the validation fold; sets planned with e_r. All cells are report-only: not part of the A3 rule; 10 comparisons with no multiplicity adjustment; not for headline use*
 
 Source: `results/r2.json` → `by_r` (every budget, policy and estimator).
 <!-- END GENERATED: r2 -->
