@@ -204,3 +204,25 @@ def test_git_state_names_the_commit_and_the_changed_paths(tmp_path):
     with pytest.raises(RuntimeError):
         require_committed(["b.py"], tmp_path)
     assert git_state(tmp_path)["git_changed_paths"] == ["a.py", "b.py"]
+
+
+def test_a_fresh_split_archives_the_previous_runs_scoring_records():
+    from ceu.provenance import archive_previous_run
+
+    event = {"written_utc": "2026-12-10T03:02:09Z", "sha256": "ab", "rescore": False}
+    man = {
+        "splits": {"split.npy": {"sha256": "cd"}},
+        "evaluation_scores": {"sha256": "ab", "scoring_events": [event]},
+        "evaluation": {"events": [{"stage": "check"}]},
+    }
+    assert archive_previous_run(man, "2026-12-11T00:00:00Z") is True
+    # The new run starts without scoring records; the old ones are kept unchanged.
+    assert "evaluation_scores" not in man and "evaluation" not in man
+    assert man["splits"] == {"split.npy": {"sha256": "cd"}}
+    (old,) = man["previous_runs"]
+    assert old["archived_utc"] == "2026-12-11T00:00:00Z"
+    assert old["evaluation_scores"]["scoring_events"] == [event]
+    assert old["evaluation"] == {"events": [{"stage": "check"}]}
+    # Nothing to archive: the manifest is left as it is.
+    assert archive_previous_run(man, "2026-12-12T00:00:00Z") is False
+    assert len(man["previous_runs"]) == 1

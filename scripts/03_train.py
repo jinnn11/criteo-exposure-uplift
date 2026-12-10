@@ -4,7 +4,10 @@ one-time scoring of the evaluation set.
 
 - ``split``: assigns every row to fit / validation / evaluation by its float64
   feature-vector key (ceu.splits), writes data/splits/ and the evaluation-ID hash to
-  results/manifest.json, and the split profile to results/splits.json.
+  results/manifest.json, and the split profile to results/splits.json. In a data/
+  directory without a split (a fresh clone), it first moves an earlier run's scoring and
+  evaluation records to results/manifest.json -> previous_runs, so the fresh run keeps its
+  own "scored once" record.
 - ``nuisances``: fits p_nv, mu0, mu1, e, e_minus, a_hat and p_all on the fit rows with
   early stopping on the validation rows of the same population, saves them under
   data/models/, and logs validation AUC and log-loss to results/nuisances.json. p_nv_logit
@@ -56,7 +59,7 @@ from ceu.nuisance import (
     predict_logistic_saved,
 )
 from ceu.policy_eval import tie_break_key
-from ceu.provenance import git_state
+from ceu.provenance import archive_previous_run, git_state
 from ceu.splits import EVAL, FIT, VAL, assign_split, straddling_groups
 
 SPLITS = path("data/splits")
@@ -139,6 +142,13 @@ def load(cols: list[str]) -> dict[str, np.ndarray]:
 
 def part_split(cfg) -> None:
     s = cfg["split"]
+    man_path = RESULTS / "manifest.json"
+    if not (SPLITS / "split.npy").exists() and man_path.exists():
+        # A fresh data/ directory: earlier scoring records belong to the run before it.
+        man = read_json(man_path)
+        if archive_previous_run(man, datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")):
+            write_json(man, man_path)
+            log("fresh split: earlier scoring and evaluation records moved to previous_runs")
     d = load(["row_id", "fv_key", "treatment", "visit"])
     split = assign_split(d["fv_key"], s["salt"], s["eval_share"], s["val_share_of_train"])
     SPLITS.mkdir(parents=True, exist_ok=True)
