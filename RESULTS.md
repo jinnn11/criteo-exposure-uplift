@@ -559,5 +559,5 @@ Every figure is drawn by `scripts/08_figures.py` from `results/*.json` only.
 <!-- BEGIN GENERATED: reproduction -->
 The timing run of `make all` on a fresh clone has not been recorded yet (`results/reproduction.json`).
 
-Tests: 199 passed under the full suite (160 in the CI suite on synthetic data, 39 on the downloaded file), 0 failed. Line coverage of `src/ceu`: 81.7% (full suite), 81.7% (CI suite). Source: `results/test_coverage.json`.
+Tests: 201 passed under the full suite (162 in the CI suite on synthetic data, 39 on the downloaded file), 0 failed. Line coverage of `src/ceu`: 82.9% (full suite), 82.8% (CI suite). Source: `results/test_coverage.json`.
 <!-- END GENERATED: reproduction -->
