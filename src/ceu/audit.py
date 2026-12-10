@@ -509,3 +509,69 @@ def arm_runs(t: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     starts = np.r_[0, np.flatnonzero(np.diff(t) != 0) + 1]
     ends = np.r_[starts[1:], t.size]
     return starts, ends
+
+
+# ---------------------------------------------------------------------------
+# Design check extras (report-only): calibration slope, fold-nested weights
+# ---------------------------------------------------------------------------
+def calibration_slope(y: np.ndarray, p: np.ndarray, bins: int = 10, iters: int = 50) -> dict:
+    """How spread out predicted probabilities are against the observed labels.
+
+    ``logistic``: the recalibration slope b of P(y = 1) = sigmoid(a + b logit p), fit by
+    Newton's method (b < 1: predictions too spread out, b > 1: too compressed), with its
+    model-based SE. ``binned``: the slope of the observed share on the mean prediction
+    over quantile bins of p (weighted least squares, weights = rows per bin).
+    """
+    y = np.asarray(y, dtype=np.float64)
+    pc = np.clip(np.asarray(p, dtype=np.float64), 1e-12, 1 - 1e-12)
+    lp = np.log(pc / (1 - pc))
+    a = float(np.log(y.mean() / (1 - y.mean())) - lp.mean())
+    b = 1.0
+    for _ in range(iters):
+        mu = 1.0 / (1.0 + np.exp(-(a + b * lp)))
+        r = y - mu
+        v = mu * (1 - mu)
+        g = np.array([r.sum(), (r * lp).sum()])
+        h = np.array([[v.sum(), (v * lp).sum()], [(v * lp).sum(), (v * lp * lp).sum()]])
+        step = np.linalg.solve(h, g)
+        a, b = a + step[0], b + step[1]
+        if np.abs(step).max() < 1e-10:
+            break
+    cov = np.linalg.inv(h)
+    edges = np.unique(np.quantile(pc, np.linspace(0, 1, bins + 1)[1:-1]))
+    idx = np.searchsorted(edges, pc, side="right")
+    n = np.bincount(idx).astype(np.float64)
+    keep = n > 0
+    mp = np.bincount(idx, weights=pc)[keep] / n[keep]
+    sh = np.bincount(idx, weights=y)[keep] / n[keep]
+    w = n[keep]
+    xm, ym = np.average(mp, weights=w), np.average(sh, weights=w)
+    binned = float(np.sum(w * (mp - xm) * (sh - ym)) / np.sum(w * (mp - xm) ** 2))
+    return {
+        "logistic_slope": float(b),
+        "logistic_slope_se": float(np.sqrt(cov[1, 1])),
+        "logistic_intercept": float(a),
+        "binned_slope": binned,
+        "bins": int(keep.sum()),
+    }
+
+
+def fold_pairs(n_folds: int) -> list[tuple[int, int]]:
+    return [(j, k) for j in range(n_folds) for k in range(j + 1, n_folds)]
+
+
+def nested_predictions(k: int, pair_preds: dict, fold: np.ndarray, n_folds: int) -> np.ndarray:
+    """Predictions for every row outside fold k from models that never saw fold k.
+
+    ``pair_preds[(a, b)]`` (a < b) holds, in row order, the predictions for the rows of
+    folds a and b of a model fit without both folds. A row of fold j != k gets the
+    prediction of the model fit without folds j and k; rows of fold k get NaN.
+    """
+    out = np.full(fold.size, np.nan)
+    for j in range(n_folds):
+        if j == k:
+            continue
+        a, b = min(j, k), max(j, k)
+        rows = (fold == a) | (fold == b)
+        out[fold == j] = pair_preds[(a, b)][fold[rows] == j]
+    return out

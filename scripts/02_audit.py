@@ -34,8 +34,15 @@ from ceu import result0 as R
 from ceu.config import RESULTS, load_config, path, set_thread_caps
 from ceu.contract import cell_counts
 from ceu.data import FEATURES, features_f64_path, fv_hash, parquet_path
-from ceu.io import read_json, update_json
-from ceu.nuisance import crossfit_lgb, crossfit_logistic_deciles, decile_codes
+from ceu.io import read_json, update_json, write_json
+from ceu.nuisance import (
+    crossfit_lgb,
+    crossfit_logistic_deciles,
+    decile_codes,
+    fit_lgb,
+    fit_logistic_deciles,
+    predict_logistic_deciles,
+)
 
 AUDIT_JSON = RESULTS / "audit.json"
 CACHE = path("data/audit_cache")
@@ -447,6 +454,105 @@ def _calibration_bins(t, p, bins=10) -> list[dict]:
     return out
 
 
+def _folds_nv(cfg, kn: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The cross-fitting folds and inner early-stopping split, on non-visitor rows."""
+    kw = _crossfit_kw(cfg)
+    fold = A.grouped_folds(kn, kw["folds"], kw["seed"])
+    inner = A.hash_unit(kn, kw["seed"] + 1) < kw["inner_share"]
+    return fold, inner
+
+
+def _codes_nv(nv: np.ndarray) -> tuple[np.ndarray, list[int]]:
+    """Decile codes of the exact features, learned on all rows (as for p_nv_logit), on non-visitors."""
+    codes = np.empty((int(nv.sum()), len(FEATURES)), dtype=np.int16)
+    sizes = []
+    for j, f in enumerate(FEATURES):
+        c, sz = decile_codes(load_f64(f)[:, None])
+        codes[:, j] = c[nv, 0]
+        sizes += sz
+    return codes, sizes
+
+
+def _pair_heldout_pnv(m, cfg, xn, tn, kn, codes_nv) -> dict:
+    """p_nv refit without each pair of folds, predicting the pair's rows (non-visitors).
+
+    The model class and settings are those of the cross-fitted p_nv of part_nuisances;
+    only the fitting rows change (three folds instead of four). Cached per pair.
+    """
+    kw = _crossfit_kw(cfg)
+    folds, seed, th = kw["folds"], kw["seed"], kw["threads"]
+    fold, inner = _folds_nv(cfg, kn)
+    lg = cfg["lightgbm"]
+    spec = {"lgb": lg["propensity_nv"], "sens": lg["propensity_nv_sensitivity"]}.get(m)
+    settings = {"model": m, "spec": spec, "folds": folds, "inner_share": kw["inner_share"]}
+    settings["seed"] = seed
+    out = {}
+    for i, (a, b) in enumerate(A.fold_pairs(folds)):
+        rows = (fold == a) | (fold == b)
+        f_pred, f_info = CACHE / f"pnv_pairs_{m}_{a}{b}.npy", CACHE / f"pnv_pairs_{m}_{a}{b}.json"
+        if f_pred.exists() and f_info.exists() and read_json(f_info).get("settings") == settings:
+            out[(a, b)] = np.load(f_pred)
+            continue
+        t0 = time.time()
+        if spec is not None:
+            fit, es = ~rows & ~inner, ~rows & inner
+            booster = fit_lgb(xn[fit], tn[fit], xn[es], tn[es], spec, th, seed + 100 + i)
+            pred = booster.predict(xn[rows], num_iteration=booster.best_iteration)
+            info = {"best_iteration": int(booster.best_iteration)}
+        else:
+            codes, sizes = codes_nv
+            model = fit_logistic_deciles(codes[~rows], sizes, tn[~rows])
+            pred = predict_logistic_deciles(model, codes[rows], sizes)
+            info = {"n_iter": int(model.n_iter_[0])}
+        info |= {"settings": settings, "pair": [a, b], "seconds": time.time() - t0}
+        np.save(f_pred, pred)
+        write_json(info, f_info)
+        out[(a, b)] = pred
+        log(f"[pnv pairs {m}] folds {a},{b} held out: {info['seconds']:.0f}s")
+    return out
+
+
+def _nested_weighted_c2st(m, cfg, xn, tn, kn, pairs, w_eval, clip) -> dict:
+    """Weighted C2ST whose training weights never saw the fold being scored.
+
+    Same folds, settings and seeds as the weighted C2ST, but the weights of fold k's
+    training rows come from p_nv models fit without fold k (``_pair_heldout_pnv``). The
+    weighted AUC is scored with the usual cross-fitted weights, whose fold-k values come
+    from a model fit without fold k.
+    """
+    kw = _crossfit_kw(cfg)
+    folds, seed, th = kw["folds"], kw["seed"], kw["threads"]
+    fold, inner = _folds_nv(cfg, kn)
+    spec = _c2st_spec(cfg)
+    settings = {"model": m, "spec": spec, "folds": folds, "inner_share": kw["inner_share"]}
+    settings |= {"seed": seed, "clip": list(clip)}
+    oof = np.full(tn.size, np.nan)
+    iters = []
+    for k in range(folds):
+        test = fold == k
+        f_pred, f_info = (
+            CACHE / f"wc2st_nested_{m}_fold{k}.npy",
+            CACHE / f"wc2st_nested_{m}_fold{k}.json",
+        )
+        if f_pred.exists() and f_info.exists() and read_json(f_info).get("settings") == settings:
+            oof[test] = np.load(f_pred)
+            iters.append(read_json(f_info)["best_iteration"])
+            continue
+        p_k = A.nested_predictions(k, pairs, fold, folds)
+        w = np.full(tn.size, np.nan)
+        w[~test] = R.ht_weights(tn[~test], np.clip(p_k[~test], *clip))
+        fit, es = ~test & ~inner, ~test & inner
+        booster = fit_lgb(
+            xn[fit], tn[fit], xn[es], tn[es], spec, th, seed + k, w_fit=w[fit], w_es=w[es]
+        )
+        oof[test] = booster.predict(xn[test], num_iteration=booster.best_iteration)
+        iters.append(int(booster.best_iteration))
+        np.save(f_pred, oof[test])
+        write_json({"settings": settings, "fold": k, "best_iteration": iters[-1]}, f_info)
+        log(f"[wc2st nested {m}] fold {k}: best_iteration={iters[-1]}")
+    return A.auc_weighted(tn, oof, w_eval) | {"best_iterations": iters}
+
+
 def part_design_check(cfg) -> dict:
     """Does p_nv correct the design imbalance among non-visitors? (A1.1, A1.2, A1.4, A1.5)."""
     d = load_main(["treatment", "visit", "fv_key"] + FEATURES)
@@ -465,11 +571,16 @@ def part_design_check(cfg) -> dict:
         "rule": f"passes if every weighted |z| < {max_z:g} among non-visitors (12 features on exact "
         "float64 values and the out-of-fold prognostic score); weights 1/p (treated), 1/(1-p) "
         "(control), p clipped to the propensity clip; z uses the linearized SE with weights fixed",
+        "report_only": "calibration_slope_nonvisitors, weighted_c2st and weighted_c2st_nested "
+        "describe the models and play no part in the rule. weighted_c2st weights every row "
+        "with the cross-fitted p_nv, so the weights of fold k's training rows come from models "
+        "that saw fold k; weighted_c2st_nested takes them from p_nv refit without fold k",
         "c2st_nonvisitors_auc": c2st_nv,
         "models": {},
     }
     spec = _c2st_spec(cfg)
     kw = _crossfit_kw(cfg)
+    codes_nv = None
     for m, p in models.items():
         pc = np.clip(p, *clip)
         rec = {
@@ -485,6 +596,7 @@ def part_design_check(cfg) -> dict:
             rec["auc_ci95"] = a["ci95"]
             rec["share_of_c2st_excess_auc"] = (a["auc"] - 0.5) / (c2st_nv - 0.5)
             rec["calibration_nonvisitors"] = _calibration_bins(tn, p[nv])
+            rec["calibration_slope_nonvisitors"] = A.calibration_slope(tn, p[nv])
         w = R.ht_weights(tn, pc[nv])
         bal = {f: R.weighted_balance(x64[f], tn, w) for f in FEATURES}
         bal["prognostic"] = R.weighted_balance(g[nv], tn, w)
@@ -504,6 +616,22 @@ def part_design_check(cfg) -> dict:
                 "share_of_unweighted_excess_auc_removed": 1 - (aw["auc"] - 0.5) / (c2st_nv - 0.5),
                 "seconds": time.time() - t0,
             }
+            t0 = time.time()
+            if m == "logit" and codes_nv is None:
+                codes_nv = _codes_nv(nv)
+            pairs = _pair_heldout_pnv(m, cfg, xn, tn, kn, codes_nv)
+            nested = _nested_weighted_c2st(m, cfg, xn, tn, kn, pairs, w, clip)
+            del pairs
+            rec["weighted_c2st_nested"] = nested | {
+                "share_of_unweighted_excess_auc_removed": 1
+                - (nested["auc"] - 0.5) / (c2st_nv - 0.5),
+                "seconds": time.time() - t0,
+            }
+            log(
+                f"design_check {m}: weighted C2ST {aw['auc']:.4f}, fold-nested "
+                f"{nested['auc']:.4f}; calibration slope "
+                f"{rec['calibration_slope_nonvisitors']['logistic_slope']:.3f}"
+            )
         out["models"][m] = rec
         log(f"design_check {m}: max|z| {rec['max_abs_z']:.1f} passed={rec['passed']}")
     return out
@@ -598,7 +726,11 @@ def part_effects(cfg) -> dict:
     head = ["ht_lgb", "dim", R.ADJUSTED]
     out["headline_lifts"] = {n: out["estimates"][n] for n in head}
     diffs = {}
-    for a, b in (("ht_lgb", "dim"), ("ht_lgb", R.ADJUSTED), ("dim", R.ADJUSTED)):
+    pairs = [("ht_lgb", "dim"), ("ht_lgb", R.ADJUSTED), ("dim", R.ADJUSTED)]
+    # Report-only: the r = 1 versions and the logistic design propensity against the rest
+    pairs += [("ht_lgb_r1", R.ADJUSTED), ("ht_logit", R.ADJUSTED), ("ht_logit_r1", R.ADJUSTED)]
+    pairs += [("ht_lgb", "ht_logit"), ("ht_logit", "dim")]
+    for a, b in pairs:
         for k in ("rel", "itt"):
             v = boot[a][k] - boot[b][k]
             diffs[f"{a}_minus_{b}_{k}"] = {
