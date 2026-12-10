@@ -203,47 +203,128 @@ def _passed_words(passed: list[str]) -> str:
     return "neither passed, so the quote is a labelled bound"
 
 
-def _low_by(vals: list[float]) -> str:
-    """'biased low by a to b points' when every value is negative, else a signed range."""
+def _pts(v: float) -> str:
+    return f"{v:+.1f}"
+
+
+def _span(vals: list[float], signed: bool = True) -> str:
+    """'a to b' over a list of point values (signed), or magnitudes when all share a sign."""
     lo, hi = min(vals), max(vals)
-    if hi < 0:
-        return f"biased low by {-hi:.1f} to {-lo:.1f} points"
-    return f"off by {lo:+.1f} to {hi:+.1f} points"
+    if signed:
+        return _pts(lo) if f"{lo:.1f}" == f"{hi:.1f}" else f"{_pts(lo)} to {_pts(hi)}"
+    a, b = sorted((abs(lo), abs(hi)))
+    return f"{a:.1f}" if f"{a:.1f}" == f"{b:.1f}" else f"{a:.1f} to {b:.1f}"
 
 
-def render_result0(audit: dict, sim: dict) -> str:
-    """Result 0 in three plain sentences, from results/audit.json and results/pipeline_sim.json.
+def _pts_ci(d: dict) -> str:
+    """A paired difference of relative lifts in points, with its CI."""
+    return f"{100 * d['point']:+.2f} [{100 * d['ci95'][0]:+.2f}, {100 * d['ci95'][1]:+.2f}]"
 
-    Sentence 2 gives the footprint share at every assumed non-visitor sampling rate next
-    to the pre-registered quote, because the reading depends on that withheld rate.
+
+def _reps_words(cells: list[dict]) -> str:
+    reps = sorted({c["reps"] for c in cells})
+    n = str(reps[0]) if len(reps) == 1 else f"{reps[0]} to {reps[-1]}"
+    return f"{n} simulated releases per cell"
+
+
+Q_GROUPS = [("le10", lambda q: q <= 0.1), ("q30", lambda q: q == 0.3), ("q100", lambda q: q == 1)]
+
+
+def sim_bias(cells: list[dict], key: str, keep) -> list[float]:
+    """Fitted-nuisance mean bias (points) of one estimator over the cells kept."""
+    return [c["fitted"]["bias_vs_truth"][key]["bias_pts"] for c in cells if keep(c["q"])]
+
+
+def sim_exact(cells: list[dict], key: str, keep) -> list[float]:
+    """Exact expected bias (points) over the cells kept (``exact_expected_bias_pts``)."""
+    return [c["exact_expected_bias_pts"][key] for c in cells if keep(c["q"])]
+
+
+def sim_per_release(cells: list[dict], key: str, keep) -> list[float]:
+    return [f for c in cells if keep(c["q"]) for f in c["fitted"]["F"][key]["per_rep"]]
+
+
+def section9_check(audit: dict, sim: dict) -> dict:
+    """The conditions of the pre-written real-confounding reading (PREREGISTRATION.md, 9).
+
+    Section 9 gives that reading when the share is near 0% (the quoted F read under A2.4)
+    and the simulation fails to reproduce the pattern, and it then reports that
+    HT-design and AIPW-p̂ agree. Operationalized here (not pre-registered): the main
+    simulation grid reproduces the pattern if, in every release that kept at most 30% of
+    non-visitors, the r = 1 share is below 50% (the A2.4 side) while the true share is
+    at least 100%; HT-design agrees with AIPW-p̂ if the 95% CI of their paired difference
+    in relative lift includes 0.
     """
-    est, F = audit["effects"]["estimates"], audit["effects"]["F"]
+    quoted = audit["effects"]["F"]["quoted"]
+    cells = [c for c in sim["cells"] if "fitted" in c]
+    low = lambda q: q <= 0.3  # noqa: E731
+    f_r1 = sim_per_release(cells, "ht_lgb_r1", low)
+    f_true = sim_per_release(cells, "true", low)
+    diff = audit["effects"]["paired_differences"]["ht_lgb_minus_aipw_phat_rel"]
+    out = {
+        "share_near_0": quoted["rule"] == "A2.4",
+        "simulation_reproduces_near_0_share": bool(f_r1)
+        and all(f < 0.5 for f in f_r1)
+        and all(f >= 1.0 for f in f_true),
+        "ht_design_agrees_with_aipw": diff["ci95"][0] <= 0 <= diff["ci95"][1],
+        "sim_releases": len(f_r1),
+        "sim_r1_share_negative": sum(f < 0 for f in f_r1),
+        "sim_r1_share_range": [min(f_r1), max(f_r1)] if f_r1 else None,
+        "sim_true_share_range": [min(f_true), max(f_true)] if f_true else None,
+    }
+    out["fallback_applies"] = out["share_near_0"] and not out["simulation_reproduces_near_0_share"]
+    return out
+
+
+def _lifts_sentence(audit: dict) -> str:
+    est = audit["effects"]["estimates"]
     ht, dim, adj = est["ht_lgb"], est["dim"], est["aipw_phat"]
     others = [est[k]["rel"] for k in ("aipw_085", "lin", "cupac", "poststrat")]
-    v, quoted = F["versions"], F["quoted"]
-    checks = audit["design_check"]["models"]
-    passed = [m for m in ("lgb", "logit") if checks[m]["passed"]]
-    cells = [c for c in sim["cells"] if "fitted" in c]
-
-    def bias(key: str, keep) -> list[float]:
-        return [c["fitted"]["bias_vs_truth"][key]["bias_pts"] for c in cells if keep(c["q"])]
-
-    def per_release(key: str, keep) -> list[float]:
-        return [f for c in cells if keep(c["q"]) for f in c["fitted"]["F"][key]["per_rep"]]
-
-    sampled = lambda q: q < 1  # noqa: E731
-    f_r1 = per_release("ht_lgb_r1", lambda q: q <= 0.3)
-    f_true = per_release("true", lambda q: q <= 0.3)
-    n_neg = sum(f < 0 for f in f_r1)
-    s1 = (
+    pd = audit["effects"]["paired_differences"]
+    return (
         f"On the released file, the ad's relative visit lift is {_pct(ht['rel'])} "
         f"{_ci(ht['rel_ci95'])} with the pre-registered design-based estimator (HT-design), "
         f"{_pct(dim['rel'])} {_ci(dim['rel_ci95'])} with the plain difference in means, and "
         f"{_pct(adj['rel'])} {_ci(adj['rel_ci95'])} with covariate adjustment (AIPW with the "
         f"all-rows propensity; the other adjusted estimators give {_pct(min(others))} to "
-        f"{_pct(max(others))}), all with 95% paired bootstrap intervals."
+        f"{_pct(max(others))}), all with 95% paired bootstrap intervals. The paired "
+        f"differences, in points of relative lift, are "
+        f"{_pts_ci(pd['ht_lgb_minus_dim_rel'])} for HT-design minus the difference in means, "
+        f"{_pts_ci(pd['ht_lgb_minus_aipw_phat_rel'])} for HT-design minus AIPW and "
+        f"{_pts_ci(pd['dim_minus_aipw_phat_rel'])} for the difference in means minus AIPW."
     )
-    s2 = (
+
+
+def _model_check_words(m: str, c: dict) -> str:
+    """One propensity model's residual imbalance: largest weighted z, C2ST, calibration."""
+    z = c["weighted_balance"][c["feature_max_abs_z"]]["z"]
+    parts = [f"largest weighted z {z:+.1f} ({c['feature_max_abs_z']})"]
+    wc = c.get("weighted_c2st_nested") or c.get("weighted_c2st")
+    if wc:
+        nested = "fold-nested " if "weighted_c2st_nested" in c else ""
+        parts.append(
+            f"{nested}weighted two-sample AUC {wc['auc']:.4f} [{wc['ci95'][0]:.4f}, "
+            f"{wc['ci95'][1]:.4f}]"
+        )
+    if "calibration_slope_nonvisitors" in c:
+        cs = c["calibration_slope_nonvisitors"]
+        parts.append(
+            f"calibration slope {cs['binned_slope']:.2f} over deciles of p "
+            f"({cs['logistic_slope']:.2f} by logistic recalibration)"
+        )
+    return f"{MODEL_WORDS[m]}: " + ", ".join(parts)
+
+
+def _share_sentence(audit: dict) -> str:
+    F = audit["effects"]["F"]
+    v, quoted = F["versions"], F["quoted"]
+    dc = audit["design_check"]
+    checks = dc["models"]
+    passed = [m for m in ("lgb", "logit") if checks[m]["passed"]]
+    max_z = dc["rule"].split("|z| < ")[1].split(" ")[0]
+    detail = "; ".join(_model_check_words(m, checks[m]) for m in ("lgb", "logit"))
+    lead = _passed_words(passed)
+    return (
         f"The share of that adjustment which is the sampling footprint of the ad's own effect "
         f"depends on how many non-visitors Criteo kept, which it did not publish: it is "
         f"{_share(v['ht_lgb']['point'])} {_share_ci(v['ht_lgb']['ci95'])} with plain HT-design, "
@@ -251,37 +332,183 @@ def render_result0(audit: dict, sim: dict) -> str:
         f"non-visitors was kept (r = 20), {_share(v['ht_lgb_r5']['point'])} "
         f"{_share_ci(v['ht_lgb_r5']['ci95'])} if 1 in 5 was kept (r = 5), and "
         f"{_share(v['ht_lgb_r1']['point'])} {_share_ci(v['ht_lgb_r1']['ci95'])} if none was "
-        f"dropped (r = 1, although Criteo says labels were negatively sampled); the pre-registered "
-        f"rule quotes the smallest version among propensity models that pass the balance check ("
-        + _passed_words(passed)
-        + f"), {_share(quoted['point'])} {_share_ci(quoted['ci95'])} "
-        f'({_version_words(quoted["version"])}), and reads it as "{quoted["reading"]}" '
-        f"(`PREREGISTRATION.md`, A1.6 and {quoted['rule']})."
+        f"dropped (r = 1, although Criteo says labels were negatively sampled). The "
+        f"pre-registered rule quotes the smallest version among the propensity models that "
+        f"pass the balance check (every weighted |z| below {max_z} among non-visitors); "
+        f"{lead[0].lower()}{lead[1:]} ({detail}; the two-sample AUCs and calibration slopes "
+        f"are report-only). The quote is {_share(quoted['point'])} "
+        f"{_share_ci(quoted['ci95'])} ({_version_words(quoted['version'])}), read as "
+        f'"{quoted["reading"]}" (`PREREGISTRATION.md`, A1.6 and {quoted["rule"]}).'
     )
-    s3 = (
-        f"In a simulation of Criteo's documented release pipeline with a known lift (calibrated to "
-        f"the released file's rates; 3 or 8 pooled tests; {min(c['q'] for c in cells):.0%} to "
-        f"{max(c['q'] for c in cells):.0%} of non-visitors kept), covariate adjustment (AIPW) was "
-        f"{_low_by(bias('aipw_phat', sampled))} and the difference in means "
-        f"{_low_by(bias('dim', sampled))} whenever non-visitors were subsampled, HT-design was "
-        f"off by {min(bias('ht_lgb', lambda q: q <= 0.1)):+.1f} to "
-        f"{max(bias('ht_lgb', lambda q: q <= 0.1)):+.1f} points when at most 10% were kept (up to "
-        f"{max(bias('ht_lgb', lambda q: True)):+.1f} points with none dropped), and the r = 1 share "
-        + (
-            "was negative in every"
-            if n_neg == len(f_r1)
-            else f"was negative in {n_neg} of {len(f_r1)}"
+
+
+def _section9_sentence(audit: dict, sim: dict) -> str:
+    chk = section9_check(audit, sim)
+    pd = audit["effects"]["paired_differences"]
+    diff = _pts_ci(pd["ht_lgb_minus_aipw_phat_rel"])
+    if chk["fallback_applies"]:
+        agree = (
+            "and HT-design and AIPW agree"
+            if chk["ht_design_agrees_with_aipw"]
+            else f"but HT-design and AIPW differ by {diff} points"
         )
-        + f" simulated release that kept at most 30% although the true share there was "
-        f"{_share(min(f_true))} to {_share(max(f_true))}."
+        return (
+            "The pre-written real-confounding reading (`PREREGISTRATION.md`, section 9) "
+            f"applies: the share is near 0% and the simulation does not reproduce it, {agree}."
+        )
+    if not chk["share_near_0"]:
+        return ""
+    lo, hi = chk["sim_true_share_range"]
+    neg, n = chk["sim_r1_share_negative"], chk["sim_releases"]
+    how = "every" if neg == n else f"{neg} of {n}"
+    text = (
+        f"That reading comes from rule A2.4 alone. Section 9 of `PREREGISTRATION.md` gives "
+        f"the real-confounding reading only to a near-0% share that the simulation fails to "
+        f"reproduce, and it then reports that HT-design and AIPW agree. Neither holds here: "
+        f"the simulation below reproduces a negative r = 1 share (in {how} simulated release "
+        f"that kept at most 30% of non-visitors) while the true share there is {_share(lo)} "
+        f"to {_share(hi)}, and HT-design and AIPW differ by {diff} points"
     )
-    return "\n\n".join(
-        [
-            s1,
-            s2,
-            s3,
-            "Source: `results/audit.json` → `effects`, `design_check`; "
-            "`results/pipeline_sim.json` → `cells` (fitted nuisances; simulated numbers, "
-            "means over 3 releases per cell; the shares are per release).",
-        ]
+    r1 = ("ht_lgb_r1_minus_aipw_phat_rel", "ht_logit_r1_minus_aipw_phat_rel")
+    if all(k in pd for k in r1):
+        below = all(pd[k]["ci95"][1] < 0 for k in r1)
+        text += (
+            f"; at r = 1, HT-design {'sits below' if below else 'differs from'} AIPW "
+            f"({_pts_ci(pd[r1[0]])} points with the LightGBM propensity, "
+            f"{_pts_ci(pd[r1[1]])} with the logistic one)"
+        )
+    return text + "."
+
+
+def _sim_sentence(cells: list[dict], lead: str) -> str:
+    """Bias of AIPW, DiM and HT-design by share of non-visitors kept, fitted and exact."""
+    sampled = lambda q: q < 1  # noqa: E731
+    g = dict(Q_GROUPS)
+    aipw = sim_bias(cells, "aipw_phat", sampled)
+    aipw_x = sim_exact(cells, "adjusted_true_strata", sampled)
+    dim, dim_x = sim_bias(cells, "dim", sampled), sim_exact(cells, "dim", sampled)
+
+    def ht(key):
+        return sim_bias(cells, "ht_lgb", g[key]), sim_exact(cells, "ht_design_true_strata", g[key])
+
+    (h10, h10x), (h30, h30x), (h100, h100x) = ht("le10"), ht("q30"), ht("q100")
+    own = sim_bias(cells, "ht_lgb_trueq", g["le10"])
+    d30, d30x = sim_bias(cells, "dim", g["q30"]), sim_exact(cells, "dim", g["q30"])
+
+    def low_or_off(vals, exact):
+        if max(vals) < 0 and max(exact) < 0:
+            return f"biased low by {_span(vals, False)} points (exact {_span(exact, False)})"
+        if min(vals) > 0 and min(exact) > 0:
+            return f"biased high by {_span(vals, False)} points (exact {_span(exact, False)})"
+        return f"off by {_span(vals)} points (exact {_span(exact)})"
+
+    closer = (
+        "closer to the truth than HT-design"
+        if max(abs(v) for v in d30) < min(abs(v) for v in h30)
+        else "not closer to the truth than HT-design"
     )
+    if min(h10x) > 0 and max(own) < 0:
+        cancel = (
+            f"; part of that is two errors cancelling, since the exact bias with the true "
+            f"strata propensity is {_span(h10x)} and the fitted propensity's own error, seen "
+            f"after correcting at the true rate, is {_span(own)}"
+        )
+    else:
+        cancel = f" (exact {_span(h10x)}; fitted and corrected at the true rate {_span(own)})"
+    return (
+        f"{lead} covariate adjustment (AIPW) was {low_or_off(aipw, aipw_x)} whenever "
+        f"non-visitors were subsampled, and the difference in means {low_or_off(dim, dim_x)}. "
+        f"HT-design was off by {_span(h10)} points when at most 10% of non-visitors were kept"
+        f"{cancel}. At 30% kept it was off by {_span(h30)} points (exact {_span(h30x)}), and "
+        f"the difference in means, off by {_span(d30)} (exact {_span(d30x)}), was {closer}; "
+        f"with none dropped HT-design was off by {_span(h100)} points (exact {_span(h100x)})."
+    )
+
+
+def _imbalance_words(sim_cells: list[dict], audit: dict) -> str:
+    """How the main grid's design imbalance compares with the file's."""
+    nv = [
+        abs(c["qualitative_pattern"]["expected"]["x_test"]["nonvisitors"]["z"]) for c in sim_cells
+    ]
+    gap = [c["fitted"]["dim_minus_aipw_phat_pts"]["mean"] for c in sim_cells]
+    file_nv = audit["balance"]["summary"]["nonvisitors"]["max_abs_z"]
+    file_gap = 100 * audit["effects"]["paired_differences"]["dim_minus_aipw_phat_rel"]["point"]
+    return (
+        f"This grid's design-level imbalance is weaker than the file's: its test feature's "
+        f"expected non-visitor |z| is at most {max(nv):.0f}, while the file's largest "
+        f"non-visitor |z| among its 12 features is {file_nv:.0f}, and its gap between the "
+        f"difference in means and AIPW is at most {max(gap):.1f} points, against "
+        f"{file_gap:.1f} on the file."
+    )
+
+
+def _second_calibration_sentence(sim: dict, audit: dict) -> str:
+    sc = sim["unequal_arms"]
+    cells = [c for c in sc["cells"] if "fitted" in c]
+    z_t = sc["design"]["z_target_x_test_nonvisitors"]["value"]
+    z_all = [c["qualitative_pattern"]["expected"]["x_test"]["all_rows"]["z"] for c in cells]
+    low = lambda q: q <= 0.3  # noqa: E731
+    full = lambda q: q == 1  # noqa: E731
+    f_r1, f_true = sim_per_release(cells, "ht_lgb_r1", low), sim_per_release(cells, "true", low)
+    f_r1_full = sim_per_release(cells, "ht_lgb_r1", full)
+    f_true_full = sim_per_release(cells, "true", full)
+    neg = sum(f < 0 for f in f_r1)
+    gap = [c["fitted"]["dim_minus_aipw_phat_pts"]["mean"] for c in cells if c["q"] < 1]
+    n_rel = sum(c["reps"] for c in cells)
+    rate = lambda m: sum(c["fitted"]["balance_pass_rate"][m] * c["reps"] for c in cells)  # noqa: E731
+    const_fail, lgb_pass = n_rel - round(rate("const")), round(rate("lgb"))
+    file_gap = 100 * audit["effects"]["paired_differences"]["dim_minus_aipw_phat_rel"]["point"]
+    lead = (
+        f"A second calibration makes the design-level imbalance as strong as the file's: "
+        f"tests enter at arm ratios that rise with their visit rates, and only the pooled "
+        f"release is re-balanced to 85% treated, with the spread set so the test feature's "
+        f"expected non-visitor z is {z_t:.0f} (all rows: {min(z_all):.0f} to {max(z_all):.0f}). "
+        f"There ({_reps_words(cells)}),"
+    )
+    return (
+        _sim_sentence(cells, lead)
+        + f" The gap between the difference in means and AIPW was {_span(gap, False)} points "
+        f"with non-visitors subsampled (file: {file_gap:.1f}). The r = 1 share was negative in "
+        f"{neg} of {len(f_r1)} releases that kept at most 30% (true share {_share(min(f_true))} "
+        f"to {_share(max(f_true))}), and {_share(min(f_r1_full))} to {_share(max(f_r1_full))} "
+        f"with none dropped, where the whole gap is design imbalance (true share "
+        f"{_share(min(f_true_full))} to {_share(max(f_true_full))}). The balance check "
+        f"rejected the constant propensity in {const_fail} of {n_rel} releases and passed the "
+        f"fitted LightGBM propensity in {lgb_pass} of {n_rel}."
+    )
+
+
+def render_result0(audit: dict, sim: dict) -> str:
+    """Result 0 from results/audit.json and results/pipeline_sim.json.
+
+    The lifts and their paired differences; the footprint share at every assumed
+    non-visitor sampling rate next to the pre-registered quote and its reading, verbatim;
+    whether the pre-written real-confounding reading of section 9 applies; and the
+    simulation by share of non-visitors kept, with exact expectations beside the
+    fitted-nuisance means, for the main grid and (when run) the second calibration.
+    """
+    cells = [c for c in sim["cells"] if "fitted" in c]
+    qs = [c["q"] for c in cells]
+    lead = (
+        f"In a simulation of Criteo's documented release pipeline with a known lift "
+        f"(calibrated to the released file's rates; 3 or 8 pooled tests, each re-balanced to "
+        f"85% treated; {min(qs):.0%} to {max(qs):.0%} of non-visitors kept; "
+        f"{_reps_words(cells)}; means with fitted nuisances, exact expectations with the true "
+        f"models in parentheses),"
+    )
+    paras = [
+        _lifts_sentence(audit),
+        _share_sentence(audit),
+        _section9_sentence(audit, sim),
+        _sim_sentence(cells, lead) + " " + _imbalance_words(cells, audit),
+    ]
+    if "unequal_arms" in sim:
+        paras.append(_second_calibration_sentence(sim, audit))
+    paras.append(
+        "Source: `results/audit.json` → `effects`, `design_check`, `balance`; "
+        "`results/pipeline_sim.json` → `cells`"
+        + (", `unequal_arms`" if "unequal_arms" in sim else "")
+        + ". Simulated biases are means over each cell's releases with fitted nuisances unless "
+        "marked exact; simulated shares are per release."
+    )
+    return "\n\n".join(p for p in paras if p)
