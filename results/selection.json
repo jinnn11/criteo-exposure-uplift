@@ -1,0 +1,46 @@
+{
+  "description": "Choices made on the validation fold before the evaluation set was scored. 03_train.py --parts score refuses to run until 'complete' is true; the evaluation script must refuse to run if this file changed after scoring (results/manifest.json -> evaluation_scores.selection_sha256).",
+  "rules": {
+    "itt": "highest validation Qini (HT-design; mean over u = 1%, ..., 100% of V(u) - u V(1)) among P5 (S-learner), P6 (T-learner), P7 (X-learner) and P8 (DR-learner); an exact tie goes to the earlier learner in that order",
+    "tau": "highest validation value per 1,000 paid exposures (HT-design) at an exposure budget of 10% of planned exposures (sum of e over the validation users) among P9 with floors at the 0.1th, 1st and 5th percentiles of e on validation, and P10 (floor at the 1st percentile, A5.4); an exact tie goes to the earlier candidate in that order",
+    "estimator": "HT-design with p_nv fitted on the training split's non-visitors, clipped to the pre-registered interval; ties at cut points broken by the shared seeded key (A5.1)"
+  },
+  "itt": {
+    "metric": "validation Qini, incremental visits per 1,000 users above random (HT-design)",
+    "candidates": {
+      "P5": 4.7563694404561145,
+      "P6": 4.266624978029159,
+      "P7": 4.736459652566679,
+      "P8": 4.855679574534773
+    },
+    "selected": "P8",
+    "selected_column": "P8_dr_learner",
+    "selected_name": "DR-learner",
+    "validation_scores_sha256": "c2e56b8c822bfa6460e118737f6892875d82d522c0f78ae50981e07dcd3eca84",
+    "written_utc": "2026-12-10T02:53:28Z"
+  },
+  "complete": true,
+  "tau": {
+    "metric": "validation value per 1,000 paid exposures at an exposure budget of 10% of planned exposures (HT-design)",
+    "exposure_budget": 0.1,
+    "candidates": {
+      "P9_f0.1": 490.88781679785967,
+      "P9_f1": 490.88781679785967,
+      "P9_f5": 490.88781679785967,
+      "P10": 297.9213112687964
+    },
+    "selected": "P9_f0.1",
+    "selected_column": "P9_ratio_f0.1",
+    "selected_name": "per-exposure ratio, floor at the 0.1th percentile of e (validation)",
+    "floors": {
+      "f0.1": 0.00055045555153361,
+      "f1": 0.0006575149572235954,
+      "f5": 0.0008956149104980944
+    },
+    "floor_rule": "percentiles of e over all validation users (numpy 'linear' interpolation)",
+    "p10_floor": 0.0006575149572235954,
+    "itt_star_used_by_p9_p10_p11": "P8",
+    "validation_scores_sha256": "029e52b5266bd758b1c926c982e526de07ecfae6701f25e906373eec96442fa9",
+    "written_utc": "2026-12-10T02:54:42Z"
+  }
+}
