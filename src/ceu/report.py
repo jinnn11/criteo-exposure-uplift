@@ -153,8 +153,58 @@ def render_file_facts(contract: dict, audit: dict) -> str:
     return "\n".join(lines)
 
 
-def build_data_card(text: str, contract: dict, audit: dict, sim: dict | None = None) -> str:
+def render_duplicates(audit: dict, r3: dict | None) -> str:
+    """Who sits in duplicated feature vectors, what keep-first deduplication does, and R3."""
+    d = audit["duplicates"]
+    vis, nv = d["by_visit_status"]["visitors"], d["by_visit_status"]["nonvisitors"]
+    arm, nva = d["arm_share"]["flagged_share_by_arm"], nv["flagged_share_by_arm"]
+    k64, k32 = d["keep_first_on_all_columns_float64"], d["keep_first_on_all_columns_float32"]
+    lines = [
+        f"- Rows in a duplicated feature vector: {100 * vis['share_in_duplicated_vectors']:.2f}% "
+        f"of visitors ({_int(vis['rows_in_duplicated_vectors'])} of {_int(vis['rows'])}) and "
+        f"{100 * nv['share_in_duplicated_vectors']:.2f}% of non-visitors "
+        f"({_int(nv['rows_in_duplicated_vectors'])} of {_int(nv['rows'])}): duplicated vectors "
+        "are almost all non-visitor rows.",
+        f"- Share of rows in duplicated vectors, treated against control: "
+        f"{100 * arm['share_treated']:.2f}% against {100 * arm['share_control']:.2f}% on all rows "
+        f"(z {arm['z']:+.1f}); among non-visitors {100 * nva['share_treated']:.2f}% against "
+        f"{100 * nva['share_control']:.2f}% (z {nva['z']:+.1f}).",
+        "- Keep-first deduplication on all columns, as one public repository does "
+        f"(`docs/prior_work.md`), is asymmetric between arms: on the exact values it drops {100 * k64['share_of_rows_dropped']:.1f}% of "
+        f"rows, {100 * k64['dropped_treated_nonvisitor_share']:.1f}% of them treated non-visitors, "
+        f"moves the treated share from {100 * d['arm_share']['treated_share_all_rows']:.1f}% to "
+        f"{100 * k64['after']['treated_share']:.1f}% and the difference-in-means visit lift from "
+        f"{100 * audit['s1']['visit']['point']['rel_lift']:+.1f}% to "
+        f"{k64['after']['rel_lift_visit_pct']:+.1f}%. A float32 cast adds "
+        f"{_int(k32['extra_copies_over_float64'])} more extra copies "
+        f"({100 * k32['inflation_over_float64']:.0f}% more).",
+        "- This repository never deduplicates keep-first. The split is grouped by `fv_key`, so no "
+        "feature vector straddles training and evaluation (`results/splits.json`).",
+    ]
+    if r3 is not None:
+        pop = r3["dedup"]["facts"]["population"]
+        lines.append(
+            "- Robustness check R3 has two parts: dropping every row of a duplicated vector, in "
+            "both arms, and a bootstrap clustered by vector. On the evaluation set the first keeps "
+            f"{100 * pop['share_of_users_kept']:.1f}% of users, "
+            f"{100 * pop['share_of_visitors_kept']:.1f}% of visitors and "
+            f"{100 * pop['share_of_nonvisitors_kept']:.1f}% of non-visitors, so it changes the "
+            "population much as a non-visitor weight does and is read beside R2, not as proof "
+            "that duplicated rows are artifacts (`RESULTS.md`, Robustness, R3)."
+        )
+    lines += [
+        "",
+        "Source: `results/audit.json` → `duplicates`, `s1`"
+        + ("; `results/robustness/r3_duplicates.json`." if r3 is not None else "."),
+    ]
+    return "\n".join(lines)
+
+
+def build_data_card(
+    text: str, contract: dict, audit: dict, sim: dict | None = None, r3: dict | None = None
+) -> str:
     text = fill(text, "file_facts", render_file_facts(contract, audit))
+    text = fill(text, "duplicates", render_duplicates(audit, r3))
     text = fill(text, "contract", render_contract(contract))
     text = fill(text, "sampling_rate_box", render_sampling_box(audit))
     if sim is not None and "effects" in audit and "design_check" in audit:

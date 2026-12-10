@@ -34,6 +34,18 @@ The file is ordered, not shuffled: it is stored in blocks that each hold one arm
 Source: `results/contract.json` → `file_facts`, `results/audit.json` → `row_order`, `duplicates`.
 <!-- END GENERATED: file_facts -->
 
+Duplicated feature vectors are real in the exact values, and how they are handled moves results:
+
+<!-- BEGIN GENERATED: duplicates -->
+- Rows in a duplicated feature vector: 0.77% of visitors (5,029 of 656,929) and 21.07% of non-visitors (2,806,685 of 13,322,663): duplicated vectors are almost all non-visitor rows.
+- Share of rows in duplicated vectors, treated against control: 20.08% against 20.33% on all rows (z -8.3); among non-visitors 21.06% against 21.10% (z -1.2).
+- Keep-first deduplication on all columns, as one public repository does (`docs/prior_work.md`), is asymmetric between arms: on the exact values it drops 9.0% of rows, 96.1% of them treated non-visitors, moves the treated share from 85.0% to 83.9% and the difference-in-means visit lift from +27.1% to +38.2%. A float32 cast adds 396,202 more extra copies (31% more).
+- This repository never deduplicates keep-first. The split is grouped by `fv_key`, so no feature vector straddles training and evaluation (`results/splits.json`).
+- Robustness check R3 has two parts: dropping every row of a duplicated vector, in both arms, and a bootstrap clustered by vector. On the evaluation set the first keeps 79.9% of users, 99.2% of visitors and 78.9% of non-visitors, so it changes the population much as a non-visitor weight does and is read beside R2, not as proof that duplicated rows are artifacts (`RESULTS.md`, Robustness, R3).
+
+Source: `results/audit.json` → `duplicates`, `s1`; `results/robustness/r3_duplicates.json`.
+<!-- END GENERATED: duplicates -->
+
 ## Data contract
 
 `tests/test_contract.py` (marked `slow`; run by `make data`) asserts the SHA-256 of the download, every count below, the derived values to the precision shown, the Parquet schema, and that the stored key and float32 features match the exact values.

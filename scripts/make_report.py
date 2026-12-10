@@ -34,7 +34,9 @@ def reports() -> dict:
     sim_file = RESULTS / "pipeline_sim.json"
     sim = read_json(sim_file) if sim_file.exists() else None
     old = DATA_CARD.read_text()
-    out = {DATA_CARD: (old, build_data_card(old, contract, audit, sim))}
+    r3_file = RESULTS / "robustness" / "r3_duplicates.json"
+    r3 = read_json(r3_file) if r3_file.exists() else None
+    out = {DATA_CARD: (old, build_data_card(old, contract, audit, sim, r3))}
     old = README.read_text()
     out[README] = (old, build_readme(old, load_results(ROOT)))
     if (RESULTS / "headline.json").exists() and RESULTS_MD.exists():
