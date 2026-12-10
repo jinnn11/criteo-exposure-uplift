@@ -2,8 +2,9 @@
 
 A generated section sits between ``<!-- BEGIN GENERATED: name -->`` and
 ``<!-- END GENERATED: name -->``. Everything outside the markers is prose without
-result numbers, so no number in a report is typed by hand. DATA.md is generated
-now; README.md and RESULTS.md sections are added as their results exist.
+result or dataset numbers, so no such number in a report is typed by hand. DATA.md,
+README.md (title and dataset facts so far) and RESULTS.md (``ceu.results_report``) are
+generated this way.
 """
 
 from __future__ import annotations
@@ -150,6 +151,36 @@ def render_file_facts(contract: dict, audit: dict) -> str:
         "`duplicates`.",
     ]
     return "\n".join(lines)
+
+
+README_TITLE = (
+    "Who actually sees the ad? Exposure-aware uplift targeting and a randomization audit on "
+    "Criteo's {m}M-user ad experiment"
+)
+
+
+def render_readme_title(contract: dict) -> str:
+    """The README title, with the row count rounded to millions."""
+    return "# " + README_TITLE.format(m=round(contract["counts"]["rows"] / 1e6))
+
+
+def render_readme_data(contract: dict) -> str:
+    """The README's dataset sentence: users, arm shares and the treated exposure rate."""
+    k, d = contract["counts"], contract["derived_released_file"]
+    ts = d["treated_share"]
+    return (
+        f"Criteo's public incrementality dataset (Criteo Uplift Prediction Dataset v2.1) has "
+        f"{_int(k['rows'])} users from randomized advertising tests: {100 * ts:.0f}% were "
+        f"assigned to receive ads and {100 * (1 - ts):.0f}% were held out, and only "
+        f"{d['exposure_rate_treated_pct']:.1f}% of the users assigned to ads were shown one "
+        "(a released-file value: absolute rates depend on a sampling rate Criteo did not "
+        "publish; see [`DATA.md`](DATA.md)). Source: `results/contract.json`."
+    )
+
+
+def build_readme(text: str, contract: dict) -> str:
+    text = fill(text, "title", render_readme_title(contract))
+    return fill(text, "data", render_readme_data(contract))
 
 
 def build_data_card(text: str, contract: dict, audit: dict, sim: dict | None = None) -> str:
@@ -352,6 +383,43 @@ def _share_sentence(audit: dict) -> str:
         f"{_share_ci(quoted['ci95'])} ({_version_words(quoted['version'])}), read as "
         f'"{quoted["reading"]}" (`PREREGISTRATION.md`, A1.6 and {quoted["rule"]}).'
     )
+
+
+F_COLUMNS = [("", "plain"), ("_r20", "r = 20"), ("_r5", "r = 5"), ("_r1", "r = 1")]
+F_ROWS = [
+    ("lgb", "LightGBM (primary)"),
+    ("logit", "logistic (cross-check, A1.3)"),
+    ("sens", "less regularized LightGBM (report-only, A1.5)"),
+    ("const", "constant, F_null (A1.4)"),
+]
+
+
+def _f_versions_table(audit: dict) -> str:
+    """Every version of the footprint share F: four propensities by four HT-design versions
+    (A1.3 to A1.6), with the balance check of each propensity and the quote in bold."""
+    F = audit["effects"]["F"]
+    v, quoted = F["versions"], F["quoted"]["version"]
+    checks = audit["design_check"]["models"]
+    lines = [
+        "Every version of the footprint share, with 95% paired bootstrap intervals (the "
+        "pre-registered quote in bold; r is the assumed weight of a non-visitor, r = 1 meaning "
+        "none was dropped):",
+        "",
+        "| Propensity | Balance check (largest weighted \\|z\\|) | Plain HT-design | "
+        + " | ".join(f"HT-design R2(c), {w}" for _, w in F_COLUMNS[1:])
+        + " |",
+        "|---|---|---|---|---|---|",
+    ]
+    for m, label in F_ROWS:
+        c = checks[m]
+        check = f"{'passed' if c['passed'] else 'failed'} ({c['max_abs_z']:.1f})"
+        cells = []
+        for suffix, _ in F_COLUMNS:
+            key = f"ht_{m}{suffix}"
+            x = f"{_share(v[key]['point'])} {_share_ci(v[key]['ci95'])}"
+            cells.append(f"**{x}**" if key == quoted else x)
+        lines.append(f"| {label} | {check} | " + " | ".join(cells) + " |")
+    return "\n".join(lines)
 
 
 def _section9_sentence(audit: dict, sim: dict) -> str:
@@ -558,7 +626,8 @@ def render_result0(audit: dict, sim: dict) -> str:
     """Result 0 from results/audit.json and results/pipeline_sim.json.
 
     The lifts and their paired differences; the footprint share at every assumed
-    non-visitor sampling rate next to the pre-registered quote and its reading, verbatim;
+    non-visitor sampling rate next to the pre-registered quote and its reading, verbatim,
+    and a table of every version (four propensities by four HT-design versions);
     whether the pre-written real-confounding reading of section 9 applies; and the
     simulation by share of non-visitors kept, with exact expectations beside the
     fitted-nuisance means, for the main grid and (when run) the second calibration.
@@ -575,6 +644,7 @@ def render_result0(audit: dict, sim: dict) -> str:
     paras = [
         _lifts_sentence(audit),
         _share_sentence(audit),
+        _f_versions_table(audit),
         _section9_sentence(audit, sim),
         _sim_sentence(cells, lead) + " " + _imbalance_words(cells, audit),
     ]

@@ -174,6 +174,95 @@ def test_results_md_is_in_sync_with_results():
     assert new == text, "RESULTS.md is out of date; run `make report`"
 
 
+def test_readme_is_in_sync_with_results():
+    from ceu.report import build_readme
+
+    text = (ROOT / "README.md").read_text()
+    contract = read_json(RESULTS / "contract.json")
+    assert build_readme(text, contract) == text, "README.md is out of date; run `make report`"
+    assert f"{contract['counts']['rows']:,} users" in text
+
+
+def test_result0_table_shows_every_footprint_share_version():
+    audit = read_json(RESULTS / "audit.json")
+    if "effects" not in audit or "design_check" not in audit:
+        pytest.skip("Result 0 not computed yet")
+    from ceu.report import _f_versions_table
+
+    table = _f_versions_table(audit)
+    rows = [ln for ln in table.splitlines() if ln.startswith("| ") and "Propensity" not in ln]
+    assert [r.split(" | ")[0] for r in rows] == [
+        "| LightGBM (primary)",
+        "| logistic (cross-check, A1.3)",
+        "| less regularized LightGBM (report-only, A1.5)",
+        "| constant, F_null (A1.4)",
+    ]
+    assert table.count("**") == 2  # exactly one cell, the quote, in bold
+    v = audit["effects"]["F"]["versions"]
+    q = audit["effects"]["F"]["quoted"]["version"]
+    assert f"**{100 * v[q]['point']:.0f}% [" in table
+
+
+def test_not_robust_h2_reading_omits_the_null_readings_bound():
+    from ceu.results_report import _decision_words
+
+    dec = {
+        "reading": "not_robust",
+        "failing_cells": ["ht_r1", "dim_r1"],
+        "cells_ci_sign": {"ht_r1": 0, "dim_r1": 1},
+        "primary_cell": "ht_r1",
+        "primary_ci95_upper": 46.85,
+        "crossing_r": None,
+    }
+    text = _decision_words(dec)
+    assert "upper end of the primary cell's CI" not in text and "46.85" not in text
+    assert "null reading" in text and "does not apply" in text
+
+
+def _rd(share, diff, stable=True):
+    return {
+        "stable": stable,
+        "share": {"point": sum(share) / 2, "ci95": list(share)},
+        "denominator": {"point": 1.0, "ci95": [0.5, 1.5] if stable else [-0.5, 1.5]},
+        "paired_difference_reach_minus_itt": {"point": sum(diff) / 2, "ci95": list(diff)},
+    }
+
+
+def test_h1_headline_says_when_the_shortfall_is_not_robust():
+    from ceu.evaluation import h1_robustness
+    from ceu.results_report import _quote_words
+
+    by = {
+        "ht": {"R_10": {"P4b": _rd((0.81, 0.87), (-1.48, -0.98))}},
+        "dim": {"R_10": {"P4b": _rd((0.96, 1.06), (-0.23, 0.29))}},
+        "aipw": {"R_10": {"P4b": _rd((0.83, 0.90), (-0.90, -0.50))}},
+    }
+    rob = h1_robustness({e: by[e]["R_10"]["P4b"] for e in by})
+    q = {"quoted": "P4b", **by["ht"]["R_10"]["P4b"]["share"]}
+    text = _quote_words("R(10%)", q, rob, by, "R_10")
+    assert "whether reach falls short of ITT* at all is not robust: under DiM" in text
+    assert "not reproduced" not in text
+    rob_ok = h1_robustness({e: by["ht"]["R_10"]["P4b"] for e in by})
+    assert _quote_words("R(10%)", q, rob_ok, by, "R_10").endswith(
+        "reach falls short of ITT* under all three estimators"
+    )
+
+
+def test_report_only_tables_say_so():
+    if not (RESULTS / "headline.json").exists():
+        pytest.skip("no evaluation results yet")
+    from ceu.results_report import render_h2, render_r2
+
+    h = read_json(RESULTS / "headline.json")
+    if "r2c_clip_rates" not in h["h2"]:
+        pytest.skip("evaluation results predate the clip-rate table")
+    text = render_h2(h, read_json(RESULTS / "bootstrap_ci.json"))
+    assert text.count("report-only: not part of the A3 rule") == 2  # G(b) and the sweep
+    assert "comparisons with no multiplicity adjustment" in text
+    r2 = render_r2(read_json(RESULTS / "r2.json"), h["set"]["rows"])
+    assert r2.count("report-only: not part of the A3 rule") == 2
+
+
 @pytest.mark.parametrize(
     ("reading", "needle"),
     [

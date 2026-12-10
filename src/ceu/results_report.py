@@ -8,6 +8,9 @@ non-visitor weight r, the number of evaluation users and the selection fold.
 
 from __future__ import annotations
 
+import math
+
+from ceu.evaluation import H2_CELLS
 from ceu.report import fill, render_result0
 
 EST = {
@@ -69,12 +72,36 @@ def _excl(ci: list[float]) -> str:
     return "yes" if ci[0] > 0 or ci[1] < 0 else "no"
 
 
-def _caption(est: str, r: str, n: int, sets: str | None = None, r2c: str = "not applied") -> str:
+def _caption(
+    est: str,
+    r: str,
+    n: int,
+    sets: str | None = None,
+    r2c: str = "not applied",
+    note: str | None = None,
+) -> str:
     out = (
         f"*Estimator: {est}; R2(c) {r2c}; r = {r}; "
         f"N = {n:,} evaluation users; policies selected on the validation fold"
     )
-    return out + (f"; {sets}*" if sets else "*")
+    out += f"; {sets}" if sets else ""
+    return out + (f". {note}*" if note else "*")
+
+
+def _report_only(k: int, what: str) -> str:
+    """The caption note of a table whose comparisons no pre-registered rule reads."""
+    return (
+        f"{what} report-only: not part of the A3 rule; {k} comparisons with no multiplicity "
+        "adjustment; not for headline use"
+    )
+
+
+def _rate(x: float) -> str:
+    """A small share as a percentage with two significant digits (0 as 0%)."""
+    if x == 0:
+        return "0%"
+    d = max(1, 1 - math.floor(math.log10(100 * x)))
+    return f"{100 * x:.{d}f}%"
 
 
 def _commit(line: str) -> tuple[str, str]:
@@ -163,17 +190,91 @@ def _readout(rd: dict) -> str:
     return f"ratio unstable; reach − ITT* {_dci(rd['paired_difference_reach_minus_itt'])}"
 
 
+DIFF = "paired_difference_reach_minus_itt"
+CI_WORDS = {1: "lies above 0", -1: "lies below 0", 0: "includes 0"}
+QUANTITY_WORDS = {"share": "the share", DIFF: "the paired difference reach − ITT*"}
+REACH_VS_ITT = {-1: "falls short of ITT*", 0: "cannot be told apart from ITT*", 1: "exceeds ITT*"}
+
+
+def _flip_words(rob: dict) -> str:
+    """Why a readout is not robust: which conclusion's CI moves, under which estimator."""
+    parts = []
+    for q in rob["compared"]:
+        s = rob["ci_sign_by_estimator"][q]
+        moved = [e for e in s if e != "ht" and s[e] != s["ht"]]
+        if moved:
+            under = " and ".join(f"{CI_WORDS[s[e]]} under {EST[e]}" for e in moved)
+            parts.append(
+                f"the CI of {QUANTITY_WORDS[q]} {CI_WORDS[s['ht']]} under HT-design but {under}"
+            )
+    return "; ".join(parts)
+
+
+def _label_lines(h1: dict) -> list[str]:
+    """Which readouts are not robust and why, and what holds under every estimator."""
+    rob = h1["robustness"]
+    bad = [
+        f"{name} with {REACH[pid]} ({_flip_words(rob[k][pid])})"
+        for k, name in READOUTS.items()
+        for pid in REACH
+        if rob[k][pid]["label"] != "robust"
+    ]
+    out = []
+    if bad:
+        out.append("Not robust: " + "; ".join(bad) + ".")
+    every = [rob[k][pid] for k in READOUTS for pid in REACH]
+    if all("share" in c["compared"] for c in every) and all(
+        s == 1 for c in every for s in c["ci_sign_by_estimator"]["share"].values()
+    ):
+        out.append(
+            "In every row the share's CI lies above 0 under all three estimators: that reach "
+            "reproduces part of ITT*'s value holds whichever estimator is used."
+        )
+    return out
+
+
+def _quote_words(name: str, q: dict, rob: dict, by: dict, k: str) -> str:
+    """The pre-registered quote of one readout with what its label allows to be said."""
+    pid = q["quoted"]
+    out = f"{name} = {_shci(q)} with {REACH[pid]} (the smaller of the two reach models)"
+    signs = rob["ci_sign_by_estimator"][DIFF]
+    if rob["label"] == "robust":
+        verb = REACH_VS_ITT[signs["ht"]]
+        return out + f"; reach {verb} under all three estimators"
+    moved: dict[str, list[str]] = {}
+    for flip in rob["flips"]:
+        moved.setdefault(flip["quantity"], []).append(flip["estimator"])
+
+    def values(e: str) -> str:
+        rd = by[e][k][pid]
+        share = f"the share is {_shci(rd['share'])} and " if rd["stable"] else ""
+        return f"under {EST[e]} {share}reach − ITT* is {_dci(rd[DIFF])}"
+
+    for quantity, ests in moved.items():
+        if quantity == DIFF:
+            claim = (
+                f"whether reach {REACH_VS_ITT[signs['ht']]} at all"
+                if signs["ht"] != 0
+                else "that reach cannot be told apart from ITT*"
+            )
+        else:
+            claim = "that reach reproduces part of ITT*'s value"
+        out += f"; {claim} is not robust: " + "; ".join(values(e) for e in ests)
+    return out
+
+
 def render_h1(h: dict) -> str:
     h1, n = h["h1"], h["set"]["rows"]
     itt = h["selection"]["itt_star_name"]
     by = h1["by_estimator"]
+    ests = ("ht", "dim", "aipw")
     lines = [
         "| Readout | Reach model | HT-design (primary) | DiM | AIPW-p̂ | Label (section 2) |",
         "|---|---|---|---|---|---|",
     ]
     for k, name in READOUTS.items():
         for pid, rname in REACH.items():
-            cells = [_readout(by[e][k][pid]) for e in ("ht", "dim", "aipw")]
+            cells = [_readout(by[e][k][pid]) for e in ests]
             label = h1["robustness"][k][pid]["label"]
             lines.append(f"| {name} | {rname} | " + " | ".join(cells) + f" | {label} |")
     lines += [
@@ -185,32 +286,41 @@ def render_h1(h: dict) -> str:
             "user budget u = 10% (R(10%)) and the Qini over u = 1%, ..., 100% (R_Q)",
         ),
         "",
-        "The label compares the reported quantity (the share, or the paired difference when a "
-        "ratio is unstable for any estimator) across the three estimators: a change of sign or "
-        'of significance between HT-design and DiM or AIPW-p̂ is "not robust".',
+        "Paired difference reach − ITT* (per 1,000 users: V(10%) for R(10%), the Qini for R_Q):",
+        "",
+        "| Readout | Reach model | HT-design (primary) | DiM | AIPW-p̂ |",
+        "|---|---|---|---|---|",
+    ]
+    for k, name in READOUTS.items():
+        for pid, rname in REACH.items():
+            cells = [_dci(by[e][k][pid][DIFF]) for e in ests]
+            lines.append(f"| {name} | {rname} | " + " | ".join(cells) + " |")
+    lines += [
+        "",
+        _caption("as named per column", "1", n, "the same readouts as the table above"),
+        "",
+        "The label compares two conclusions between HT-design and each of DiM and AIPW-p̂ "
+        "(`PREREGISTRATION.md`, section 2): that reach reproduces part of ITT*'s value above "
+        "random (the share's CI against 0, when every estimator's ratio is stable) and whether "
+        "reach falls short of ITT* (the CI of the paired difference reach − ITT* against 0). "
+        'A change of direction or of significance in either is "not robust". The second '
+        "comparison was added after these results were first reported (Deviations).",
+        "",
+        *_label_lines(h1),
         "",
     ]
     quotes = []
     for k, name in READOUTS.items():
         q = by["ht"]["quoted"][k]
         if q["quoted"]:
-            not_r = f"{_sh(1 - q['point'])} [{100 * (1 - q['ci95'][1]):.1f}, " + (
-                f"{100 * (1 - q['ci95'][0]):.1f}]"
-            )
-            quotes.append(
-                f"{name} = {_shci(q)} with {REACH[q['quoted']]} (the smaller of the two reach "
-                f"models; the share not reproduced by reach is {not_r})"
-            )
+            quotes.append(_quote_words(name, q, h1["robustness"][k][q["quoted"]], by, k))
         else:
-            diffs = "; ".join(
-                f"{REACH[pid]} {_dci(by['ht'][k][pid]['paired_difference_reach_minus_itt'])}"
-                for pid in REACH
-            )
+            diffs = "; ".join(f"{REACH[pid]} {_dci(by['ht'][k][pid][DIFF])}" for pid in REACH)
             quotes.append(
                 f"no {name} share is quoted, because the 95% CI of its denominator includes 0 "
                 f"(ratio stability rule); the paired differences reach − ITT* are {diffs}"
             )
-    lines.append(f"**Headline (HT-design, ITT* = {itt}):** " + "; ".join(quotes) + ".")
+    lines.append(f"**Headline (HT-design, ITT* = {itt}):** " + ". ".join(quotes) + ".")
     curve = h1["curve"]["ht"]
     lines += [
         "",
@@ -258,18 +368,7 @@ def render_h1(h: dict) -> str:
 # ---------------------------------------------------------------------------
 # H2
 # ---------------------------------------------------------------------------
-CELL_ORDER = [
-    "ht_r1",
-    "ht_r5",
-    "ht_r20",
-    "htc_r1",
-    "htc_r5",
-    "htc_r20",
-    "aipw_r1",
-    "aipw_r5",
-    "aipw_r20",
-    "dim_r1",
-]
+CELL_ORDER = list(H2_CELLS)  # Amendment 1, A3 (ceu.evaluation.h2_cell_spec)
 
 
 def _cells_by_sign(dec: dict) -> str:
@@ -284,6 +383,8 @@ def _cells_by_sign(dec: dict) -> str:
 
 
 def _decision_words(dec: dict) -> str:
+    """The A3 reading in words. Only the null reading quotes the upper end of the primary
+    cell's CI (section 9's tight null); the other readings do not."""
     reading = dec["reading"]
     upper = (
         f"The upper end of the primary cell's CI is {_v(dec['primary_ci95_upper'])} "
@@ -306,12 +407,59 @@ def _decision_words(dec: dict) -> str:
             "adjacent grid values). The per-exposure decision cannot be settled from the "
             f"released file (section 9). {_cells_by_sign(dec)}."
         )
-    note = f" {upper}." if dec["cells_ci_sign"][dec["primary_cell"]] == 0 else ""
     return (
         "**Reading (Amendment 1, A3): not robust.** The ten CIs do not all exclude 0 with one "
         f"sign, not all of them include 0, and the HT-design R2(a) point estimate keeps its sign "
-        f"from r = 1 to r = 20. {_cells_by_sign(dec)}.{note}"
+        f"from r = 1 to r = 20. {_cells_by_sign(dec)}. The null reading, and with it a bound "
+        "on the gain, does not apply."
     )
+
+
+def _r1_estimators_words(h2: dict) -> str:
+    """ITT*'s and τc*'s value per paid exposure behind the four r = 1 rule cells."""
+    cells = {c: h2["cells"][c] for c in CELL_ORDER if h2["cells"][c]["r"] == 1}
+    order = list(cells)
+    out = []
+    for role, pid in (("vpe_itt_star", h2["itt_star"]), ("vpe_tau_star", h2["tau_star"])):
+        who = "ITT*" if role == "vpe_itt_star" else "τc*"
+        vals = ", ".join(
+            f"{_vci(cells[c][role])} under {EST[cells[c]['estimator']]}" for c in order
+        )
+        ht_cell = next(c for c in order if cells[c]["estimator"] == "ht")
+        ht = cells[ht_cell][role]["point"]
+        rest = [cells[c][role]["point"] for c in order if c != ht_cell]
+        out.append(
+            f"{who} ({pid}): {vals}; the other three estimators give {_v(min(rest))} to "
+            f"{_v(max(rest))} against HT-design's {_v(ht)}"
+        )
+    return (
+        "Incremental visits per 1,000 paid exposures behind the four r = 1 cells (b = 10%, "
+        "sets planned with ê): " + ". ".join(out) + "."
+    )
+
+
+def _clip_table(cr: dict) -> list[str]:
+    """How often the clip changes R2(c)'s corrected propensity, by r and set."""
+
+    def cell(x: dict) -> str:
+        return f"{_rate(x['clip_rate'])} ({x['clipped_users']:,} of {x['users']:,})"
+
+    lo, hi = cr["clip"]
+    out = [
+        f"R2(c)'s corrected propensity lies outside [{lo}, {hi}], so the clip changes it, for "
+        "these shares of users (scores only):",
+        "",
+        "| r | Sets | ITT*'s set at b = 10% | τc*'s set at b = 10% | All evaluation users | "
+        "Largest value on ITT*'s set |",
+        "|---|---|---|---|---|---|",
+    ]
+    for r, rec in cr["by_r"].items():
+        sets = "planned with ê" if rec["sets"] == "be" else "planned with e_r"
+        out.append(
+            f"| {r} | {sets} | {cell(rec['itt_star_set'])} | {cell(rec['tau_star_set'])} | "
+            f"{cell(rec['all_users'])} | {rec['itt_star_set']['max']:.3f} |"
+        )
+    return out
 
 
 def render_h2(h: dict, boot: dict) -> str:
@@ -358,6 +506,18 @@ def render_h2(h: dict, boot: dict) -> str:
         "",
         _decision_words(dec),
         "",
+        _r1_estimators_words(h2),
+        "",
+        *_clip_table(h2["r2c_clip_rates"]),
+        "",
+        _caption(
+            "HT-design R2(c)",
+            "as named per row",
+            n,
+            "sets planned with ê at r = 1, as in the rule cells, and with e_r at the other r",
+            r2c="applied",
+        ),
+        "",
         f"HT-design R2(a) point estimate of G(10%) by r: {pts} (r = 1 is the primary cell, "
         "sets planned with ê; the other r use sets planned with e_r).",
         "",
@@ -366,7 +526,18 @@ def render_h2(h: dict, boot: dict) -> str:
     ]
     for b, g in h2["curve_ht_r1"].items():
         lines.append(f"| {_sh(float(b))} | {_dci(g['G'])} | {_dshci(g['relative_gain'])} |")
-    lines += ["", _caption("HT-design", "1", n, "sets planned with ê"), ""]
+    n_other = sum(1 for b in h2["curve_ht_r1"] if float(b) != h2["budget"])
+    lines += [
+        "",
+        _caption(
+            "HT-design",
+            "1",
+            n,
+            "sets planned with ê",
+            note=_report_only(n_other, f"Budgets other than {_sh(h2['budget'])} are"),
+        ),
+        "",
+    ]
     comp = h2["comparison_ht_r1"]
     budgets = list(next(iter(comp.values())))
     lines += [
@@ -387,11 +558,24 @@ def render_h2(h: dict, boot: dict) -> str:
         "| Ranking | VPE − VPE(ITT*) |",
         "|---|---|",
     ]
+    b0 = f"{h2['budget']:g}"
     for pid in sweep:
-        lines.append(f"| {names[pid]} ({pid}) | {_dci(others[pid]['0.1'])} |")
+        mark = " (τc*: the primary G(10%))" if pid == tau else ""
+        lines.append(f"| {names[pid]} ({pid}){mark} | {_dci(others[pid][b0])} |")
+    n_sweep = sum(1 for pid in sweep if pid != tau)
     lines += [
         "",
-        _caption("HT-design", "1", n, "sets planned with ê"),
+        _caption(
+            "HT-design",
+            "1",
+            n,
+            "sets planned with ê",
+            note=_report_only(
+                n_sweep,
+                "Every row but τc*'s is",
+            )
+            + "; other budgets in `results/headline.json` → `h2.vpe_minus_itt_star_ht_r1`",
+        ),
         "",
         "Source: `results/headline.json` → `h2`; `results/bootstrap_ci.json` → `policies`.",
     ]
@@ -454,13 +638,15 @@ def render_r2(r2: dict, n: int) -> str:
         "| r | HT-design R2(a) | HT-design R2(c) | AIPW-p̂ | DiM |",
         "|---|---|---|---|---|",
     ]
+    ests = ("ht", "htc", "aipw", "dim")
     for r in rs:
         g = r2["by_r"][r]["G_tau_minus_itt"]
-        out.append(
-            f"| {r} | "
-            + " | ".join(_dci(g[e]["0.1"]["G"]) for e in ("ht", "htc", "aipw", "dim"))
-            + " |"
-        )
+        out.append(f"| {r} | " + " | ".join(_dci(g[e]["0.1"]["G"]) for e in ests) + " |")
+    # Rule cells in this table: the A3 cells whose sets are planned with e_r (r != 1).
+    in_rule = [(e, int(r)) for e, g, r in H2_CELLS.values() if g != "be"]
+    n_rule = sum(1 for r in rs for e in ests if (e, int(r)) in in_rule)
+    rule_words = ", ".join(sorted({EST[e] for e, _ in in_rule}, key=list(EST.values()).index))
+    rule_rs = " and ".join(str(r) for r in sorted({r for _, r in in_rule}))
     out += [
         "",
         _caption(
@@ -469,6 +655,8 @@ def render_r2(r2: dict, n: int) -> str:
             n,
             "sets planned with e_r",
             r2c="applied only in the HT-design R2(c) column",
+            note=f"The {rule_words} cells at r = {rule_rs} are A3 rule cells (above); "
+            + _report_only(len(rs) * len(ests) - n_rule, "the other cells are"),
         ),
         "",
         "R(10%) for the reach models, and the value of targeting everyone, at each r:",
@@ -502,6 +690,7 @@ def render_r2(r2: dict, n: int) -> str:
             n,
             "sets planned with e_r",
             r2c="applied only in the HT-design R2(c) column",
+            note=_report_only(2 * len(rs), "All cells are"),
         ),
         "",
         "Source: `results/r2.json` → `by_r` (every budget, policy and estimator).",

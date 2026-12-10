@@ -25,7 +25,7 @@ help:
 	@echo "make evaluate   H1, H2, R2 and S3 on the evaluation set, 2,000 paired bootstrap replicates"
 	@echo "                (results/headline.json, bootstrap_ci.json, r2.json, replication_fl.json)"
 	@echo "make figures    figures from results/*.json (figures/audit.png)"
-	@echo "make report     generated sections of DATA.md and RESULTS.md from results/*.json"
+	@echo "make report     generated sections of DATA.md, RESULTS.md and README.md from results/*.json"
 	@echo "make test       unit tests on synthetic data (pytest -m 'not slow')"
 	@echo "make test-slow  tests that need the downloaded data"
 	@echo "make lint       ruff check + format check"

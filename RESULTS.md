@@ -18,7 +18,9 @@ Source: `results/headline.json` → `set`, `selection`, `bootstrap`, `provenance
 
 - **Amendment 1 (9 December 2026)**, appended to `PREREGISTRATION.md` before any result it governs existed: rules the plan left open. A weighted balance check that p̂_nv must pass before the footprint share F is read, F also computed with the logistic and a constant propensity, numeric reading rules for F, the ten cells that decide whether H2 is robust, the file's arm-pure blocks as exploratory only, and fixed tie-breaks, audit folds, post-stratification bins and P10's floor.
 - **Amendment 2 (same day, same step)**: the "both footprint and design-level imbalance" reading of F requires a CI below 100% as well as above 0%.
-- The text above the amendments is unchanged from the first commit of `PREREGISTRATION.md`. No other rule was changed. Two choices go beyond the plan's minimum: the R2 grid uses the 2,000-replicate headline bootstrap rather than 500 replicates, and the sets of each R2 weight r are planned with the R2 cost model e_r (listed in `docs/decisions.md`, Step 4).
+- The text above the amendments is unchanged from the first commit of `PREREGISTRATION.md`. No other rule was changed.
+- **A correction made after the results were seen (10 December 2026): the H1 robustness label, brought in line with section 2.** Section 2 labels a conclusion "not robust" if its direction or significance flips between HT-design and DiM or AIPW-p̂. As first implemented (in code committed before the evaluation ran), the label compared only each share's CI against 0, a test that a share well above 0 passes whatever happens to the shortfall. The H1 headline also says how far reach falls short of ITT*, so after a review of the first draft the label now also compares the CI of the paired difference reach − ITT* against 0. The added comparison can only turn "robust" into "not robust"; the H1 section below lists the readouts it changed and why. No pre-registered quote, reading rule or number changed (`docs/decisions.md`, review fixes after Step 4).
+- One choice goes beyond the plan's minimum: the R2 cells outside the ten A3 cells also use the 2,000-replicate headline bootstrap rather than 500 replicates, so that all of R2 stays paired with the headline (`docs/decisions.md`, Step 4). Planning the sets at each R2 weight r with the R2 cost model e_r is A3's rule, not an added choice.
 
 ## Result 0: randomization audit
 
@@ -250,7 +252,7 @@ Source: `results/bootstrap_ci.json` (all budgets, curves and estimators, includi
 
 ## R2: the unknown non-visitor sampling rate
 
-Criteo kept every visitor and an unpublished share q of non-visitors. R2 counts every non-visitor r = 1/q times in both arms: incremental-visit numerators are unchanged, while user counts, exposure counts and budget totals grow with r. R2(a) keeps the policies and p̂_nv as fitted, R2(b) re-derives the T-learner, reach and per-exposure rankings at r without refitting (report-only), and R2(c) corrects HT-design's propensity for the Y = 0 factor at r.
+Under the working assumption of `DATA.md`, caveat 1 (visitors kept, non-visitors kept at an unpublished rate q), R2 counts every non-visitor r = 1/q times in both arms: incremental-visit numerators are unchanged, while user counts, exposure counts and budget totals grow with r. R2(a) keeps the policies and p̂_nv as fitted, R2(b) re-derives the T-learner, reach and per-exposure rankings at r without refitting (report-only), and R2(c) corrects HT-design's propensity for the Y = 0 factor at r.
 
 <!-- BEGIN GENERATED: r2 -->
 G(10%) = VPE(τc*) − VPE(ITT*) per 1,000 paid exposures when every non-visitor counts r times (sets planned with e_r at each r, including r = 1):
