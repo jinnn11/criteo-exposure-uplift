@@ -126,6 +126,8 @@ def test_corrected_propensity_leaves_p_unchanged_without_an_effect():
         (0.5, [0.3, 0.7], [-0.001, 0.003], True, None, "not reported"),
         (1.3, [0.8, 1.6], [0.001, 0.003], False, 1.0, "mostly footprint (lower bound)"),
         (0.2, [0.1, 0.4], [0.001, 0.003], False, 1.0, "near 0% (upper bound)"),
+        # The file's pre-registered quote: a negative share whose CI excludes 0 reads as near 0%
+        (-0.26, [-0.34, -0.19], [0.001, 0.003], True, None, "near 0%"),
     ],
 )
 def test_reading_rules_for_f(f, ci, den, passed, f_null, expected):
