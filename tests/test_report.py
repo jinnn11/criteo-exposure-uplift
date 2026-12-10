@@ -158,7 +158,9 @@ def test_result0_quotes_the_preregistered_reading_and_names_section_9():
 def test_results_md_is_in_sync_with_results():
     if not (RESULTS / "headline.json").exists():
         pytest.skip("no evaluation results yet")
+    from ceu.readme_report import load_results
     from ceu.results_report import build_results
+    from ceu.robustness_report import build_results_extra
 
     text = (ROOT / "RESULTS.md").read_text()
     new = build_results(
@@ -171,6 +173,7 @@ def test_results_md_is_in_sync_with_results():
         read_json(RESULTS / "pipeline_sim.json"),
         read_json(RESULTS / "manifest.json"),
     )
+    new = build_results_extra(new, load_results(ROOT))
     assert new == text, "RESULTS.md is out of date; run `make report`"
 
 

@@ -1,6 +1,6 @@
 # Results
 
-**Draft.** Every number in this file sits between `<!-- BEGIN GENERATED -->` and `<!-- END GENERATED -->` markers and is written by `scripts/make_report.py` from `results/*.json`; the prose outside the markers carries no result numbers. Every value is a relative comparison on Criteo's released (subsampled) data, not Criteo's real-world incrementality. The plan, with its hypotheses, estimators and decision rules, is [`PREREGISTRATION.md`](PREREGISTRATION.md); choices made where it was silent are in [`docs/decisions.md`](docs/decisions.md).
+Every number in this file sits between `<!-- BEGIN GENERATED -->` and `<!-- END GENERATED -->` markers and is written by `scripts/make_report.py` from `results/*.json`; the prose outside the markers carries no result numbers. Every value is a relative comparison on Criteo's released (subsampled) data, not Criteo's real-world incrementality. The plan, with its hypotheses, estimators and decision rules, is [`PREREGISTRATION.md`](PREREGISTRATION.md); choices made where it was silent are in [`docs/decisions.md`](docs/decisions.md).
 
 ## Setup
 
@@ -364,6 +364,198 @@ Published values: Fernández-Loría, Hou & Loría, When Do Experiments Improve T
 Source: `results/replication_fl.json`.
 <!-- END GENERATED: s3 -->
 
-## Not in this draft yet
+## Robustness
 
-The remaining robustness checks (R1 beyond the H2 cells, R3 and R5 to R9), the secondary results S1, S2 and S4, and the figures are planned for the next steps; `PLAN.md` tracks them.
+R1 compares estimators; R2 (above) re-weights non-visitors; R3 drops duplicated feature vectors and clusters the bootstrap; R4 (both reach models) runs through every H1 row; R5 varies the per-exposure learner; R6 refits the headline models on two more split seeds; R7 uses conversions; R8 sweeps the mixed-cost weight λ; R9 applies the release simulation to policy comparisons; R10 is the S3 replication above. Except where a table says otherwise, the checks use the first 500 replicates of the headline draw, so their intervals are paired with the headline's.
+
+<!-- BEGIN GENERATED: robustness -->
+Primary readings (HT-design): H1, ê⁻, R(10%): share CI above 0; reach minus ITT* CI below 0; H1, ê, R(10%): share CI above 0; reach minus ITT* CI below 0; H1, ê⁻, R_Q: share CI above 0; reach minus ITT* CI below 0; H1, ê, R_Q: share CI above 0; reach minus ITT* CI includes 0; H2, G(10%): G(10%) CI includes 0. A check holds when every 95% CI sign it reports (above 0, includes 0, below 0) equals the primary one.
+
+| Check | H1, ê⁻, R(10%) | H1, ê, R(10%) | H1, ê⁻, R_Q | H1, ê, R_Q | H2, G(10%) |
+|---|---|---|---|---|---|
+| R1 DiM | **differs** | **differs** | **differs** | holds | **differs** |
+| R1 AIPW-p̂ | holds | holds | holds | holds | holds |
+| R1 HT, p = 0.85 | holds | holds | holds | holds | **differs** |
+| R1 AIPW, p = 0.85 | holds | holds | holds | holds | holds |
+| R1 post-stratified (f6 x f7) | holds | holds | **differs** | holds | **differs** |
+| R2 HT-design, r = 5 | holds | holds | n/a | n/a | holds |
+| R2 HT-design, r = 20 | holds | holds | n/a | n/a | holds |
+| R2(c) corrected HT-design, r = 1, 5, 20 | holds | holds | n/a | n/a | holds |
+| R2 AIPW-p̂, r = 5, 20 | n/a | n/a | n/a | n/a | holds |
+| R3 duplicates dropped | holds | holds | holds | holds | holds |
+| R3 cluster bootstrap | holds | holds | holds | holds | holds |
+| R5 floors 1% and 5%, DR-Wald | n/a | n/a | n/a | n/a | **differs** |
+| R6 split seed 1 | holds | holds | holds | holds | **differs** |
+| R6 split seed 2 | holds | holds | holds | holds | holds |
+| R7 conversions | holds | **differs** | **differs** | **differs** | holds |
+| Holds under every check | no (12 of 13) | no (11 of 13) | no (7 of 10) | no (9 of 10) | no (10 of 15) |
+
+Where a check differs from the primary HT-design reading:
+
+- H1, ê⁻, R(10%), R1 DiM: reach minus ITT* CI includes 0 (primary: below 0).
+- H1, ê, R(10%), R1 DiM: reach minus ITT* CI includes 0 (primary: below 0).
+- H1, ê, R(10%), R7 conversions: reach minus ITT* CI includes 0 (primary: below 0).
+- H1, ê⁻, R_Q, R1 DiM: reach minus ITT* CI includes 0 (primary: below 0).
+- H1, ê⁻, R_Q, R1 post-stratified (f6 x f7): reach minus ITT* CI includes 0 (primary: below 0).
+- H1, ê⁻, R_Q, R7 conversions: reach minus ITT* CI includes 0 (primary: below 0).
+- H1, ê, R_Q, R7 conversions: reach minus ITT* CI above 0 (primary: includes 0).
+- H2, G(10%), R1 DiM: G(10%) CI above 0 (primary: includes 0).
+- H2, G(10%), R1 HT, p = 0.85: G(10%) CI below 0 (primary: includes 0).
+- H2, G(10%), R1 post-stratified (f6 x f7): G(10%) CI above 0 (primary: includes 0).
+- H2, G(10%), R5 floors 1% and 5%, DR-Wald: G(10%) CI below 0 (primary: includes 0).
+- H2, G(10%), R6 split seed 1: G(10%) CI below 0 (primary: includes 0).
+
+**R1: estimators.** The first 500 replicates of the headline draw, so the intervals are paired with the headline's.
+
+| Estimator | R(10%), ê⁻ | Reach ê⁻ − ITT*, V(10%) | G(10%) per 1,000 paid exposures | V(100%) per 1,000 users |
+|---|---|---|---|---|
+| HT-design (primary) | 83.9% [81.0, 86.9] | -1.23 [-1.49, -0.98] | -25.64 [-88.41, +47.81] | 10.77 [10.26, 11.34] |
+| DiM | 100.4% [95.7, 105.5] | +0.02 [-0.24, +0.28] | +182.44 [+112.45, +255.69] | 10.47 [9.97, 11.01] |
+| AIPW-p̂ | 86.4% [83.0, 90.2] | -0.70 [-0.90, -0.49] | +14.60 [-40.79, +78.04] | 7.48 [7.02, 7.94] |
+| HT, p = 0.85 | 87.9% [84.9, 90.9] | -0.99 [-1.25, -0.73] | -134.79 [-199.15, -63.48] | 10.46 [9.95, 11.02] |
+| AIPW, p = 0.85 | 86.3% [82.9, 90.2] | -0.70 [-0.90, -0.49] | +17.35 [-31.45, +77.25] | 7.47 [7.02, 7.90] |
+| post-stratified (f6 x f7) | 92.9% [88.9, 97.4] | -0.39 [-0.64, -0.14] | +146.58 [+77.49, +221.35] | 9.59 [9.06, 10.11] |
+
+*Estimator: as named per row; R2(c) not applied; r = 1; N = 4,198,908 evaluation users; policies selected on the validation fold; user budget 10% (H1), exposure budget 10% planned with ê (H2); 500 replicates*
+
+ITT*'s set at b = 10% holds 26,913 users. Its released visit rates are 52.9% (treated) and 34.7% (control), against 4.9% and 3.8% over all evaluation users; 94.1% of its visitors and 88.3% of its non-visitors are treated. The factor (1 − v1)/(1 − v0) that separates the non-visitor propensity from the assignment propensity is 0.72 there and 0.99 over all users, which is why plain HT-design stands apart from DiM, AIPW-p̂ and R2(c) on that set (the H2 section above). Source: `results/robustness/r1_estimators.json` → `set_composition`.
+
+**R3: duplicated feature vectors.** Dropping every user whose exact feature vector occurs more than once in the file keeps 3,354,382 evaluation users (79.9%): 99.2% of visitors, 78.9% of non-visitors and 97.8% of exposed users. It is a change of population much like a non-visitor weight below 1, so it is read beside R2, not as proof that duplicated rows are artifacts (`PREREGISTRATION.md`, A6). The cluster bootstrap (one weight per feature-vector group) gives HT-design intervals 0.92 to 1.01 times as wide as the row-level ones.
+
+| Estimator, duplicates dropped | R(10%), ê⁻ | Reach ê⁻ − ITT*, V(10%) | G(10%) |
+|---|---|---|---|
+| HT-design (primary) | 76.3% [73.4, 78.9] | -2.19 [-2.49, -1.91] | +9.08 [-52.86, +82.63] |
+| DiM | 93.5% [88.8, 98.1] | -0.40 [-0.70, -0.11] | +223.44 [+155.14, +298.71] |
+| AIPW-p̂ | 80.5% [77.2, 83.7] | -1.18 [-1.42, -0.97] | +35.93 [-18.28, +97.42] |
+
+*Estimator: as named per row; R2(c) not applied; r = 1; N = 3,354,382 evaluation users left after dropping duplicates; policies selected on the validation fold; budgets and cut points recomputed on the users left; 500 replicates*
+
+**R5: per-exposure learners** (2,000 headline replicates).
+
+| Per-exposure learner | VPE(10%), HT-design | G(10%), HT-design | G(10%), DiM | G(10%), AIPW-p̂ |
+|---|---|---|---|---|
+| per-exposure ratio, floor at the 0.1th percentile of e (validation) | 527.63 [464.77, 595.99] | -25.64 [-88.19, +46.85] | +182.44 [+113.84, +257.66] | +14.60 [-43.18, +78.46] |
+| per-exposure ratio, floor at the 1st percentile of e (validation) | 527.63 [464.77, 595.99] | -25.64 [-88.19, +46.85] | +182.44 [+113.84, +257.66] | +14.60 [-43.18, +78.46] |
+| per-exposure ratio, floor at the 5th percentile of e (validation) | 527.63 [464.77, 595.99] | -25.64 [-88.19, +46.85] | +182.44 [+113.84, +257.66] | +14.60 [-43.18, +78.46] |
+| per-exposure DR-Wald, floor at the 1st percentile of e (validation) | 355.47 [304.46, 406.08] | -197.80 [-254.57, -141.86] | +19.11 [-41.27, +76.94] | -100.40 [-150.92, -45.86] |
+
+*Estimator: as named per column; R2(c) not applied; r = 1; N = 4,198,908 evaluation users; policies selected on the validation fold; sets planned with ê*
+
+**R6: two more split seeds**, refitting p̂_nv, ê, ê⁻, the cross-fitted training nuisances, the DR-learner and the ratio's floor with the main run's settings (AIPW-p̂ is left out: it needs the evaluation nuisances).
+
+| Split | Evaluation users | Shared with the main evaluation set | R(10%), ê⁻, HT-design | G(10%), HT-design | G(10%), DiM |
+|---|---|---|---|---|---|
+| salt 20261301 | 4,194,911 | 30.0% | 83.2% [80.5, 86.2] | -193.53 [-281.44, -118.43] | +18.40 [-68.01, +99.83] |
+| salt 20261401 | 4,192,393 | 30.0% | 81.5% [78.7, 84.2] | -26.86 [-95.44, +41.20] | +180.89 [+116.54, +251.32] |
+
+*Estimator: as named per column; R2(c) not applied; r = 1; each seed's own evaluation set; the main run's choices of ITT* and τc*; 500 replicates*
+
+**R7: conversions as the outcome.** Incremental conversions instead of visits; conversions are rarer, so intervals are wide.
+
+| Estimator | R(10%), ê⁻ | R(10%), ê | G(10%) per 1,000 paid exposures |
+|---|---|---|---|
+| HT-design | 89.5% [82.2, 97.1] | 102.0% [96.3, 108.8] | -8.90 [-20.99, +4.49] |
+| DiM | 93.4% [81.6, 106.3] | 96.7% [87.6, 107.4] | +5.84 [-8.49, +21.68] |
+| AIPW | 88.0% [79.1, 97.0] | 99.3% [92.4, 107.3] | +0.42 [-13.04, +14.93] |
+
+*Estimator: as named per row; R2(c) not applied; r = 1; N = 4,198,908 evaluation users; policies selected on the validation fold; 500 replicates*
+
+**R8: mixed cost (λ per user plus planned exposures)**, report-only: the best ranking at b = 10% by HT-design point estimate is P11_l0.03 at λ = 0.01; P11_l0.1 at λ = 0.03; P11_l0.1 at λ = 0.1 (`results/robustness/r8_lambda_sweep.json`; the P11 rows of the H2 section above).
+
+**R9: the release simulation applied to policy comparisons.** Exact expectations, no fitting noise; how many of the simulated cells each estimator gets the sign of a known difference right:
+
+| Estimator | ITT ranking − reach ranking, u = 10% | G(10%), non-visitors weighted 1 | G(10%), non-visitors weighted by the true 1/q | Cells |
+|---|---|---|---|---|
+| HT-design | 20 | 13 | 18 | 20 |
+| HT-design R2(c) | 20 | 19 | 20 | 20 |
+| DiM | 10 | 16 | 20 | 20 |
+| AIPW (true nuisances) | 20 | 19 | 20 | 20 |
+
+Exact expectations on the calibrated release simulation (both calibrations, K in {3, 8}, q in {0.02, 0.05, 0.1, 0.3, 1}); h1: sign of ITT ranking minus reach ranking at u = 10%; h2: sign of G at b = 10% with every non-visitor weighted 1 (r1) or weighted by the true 1/q (true_r).
+
+Source: `results/robustness/` (`summary.json`, `r1_estimators.json`, `r3_duplicates.json`, `r5_tau_learners.json`, `r6_split_seed1.json`, `r6_split_seed2.json`, `r7_conversions.json`, `r8_lambda_sweep.json`, `r9_policy_simulation.json`).
+<!-- END GENERATED: robustness -->
+
+## S1: naive comparison against the instrumental-variable estimate
+
+<!-- BEGIN GENERATED: s1 -->
+| Released-file value | Visits | Conversions |
+|---|---|---|
+| Rate, treated | 4.85% [4.84, 4.87] | 0.31% [0.31, 0.31] |
+| Rate, control | 3.82% [3.79, 3.85] | 0.19% [0.19, 0.20] |
+| ITT (percentage points) | 1.03 [1.01, 1.06] | 0.12 [0.11, 0.12] |
+| Relative lift | 27.1% [26.2, 27.9] | 59.4% [54.1, 64.5] |
+| Exposure rate among treated | 3.60% [3.59, 3.61] | 3.60% [3.59, 3.61] |
+| Wald effect on the exposed (pp) | 28.70 [27.93, 29.44] | 3.20 [3.00, 3.37] |
+| Naive gap, exposed − unexposed treated (pp) | 37.97 [37.82, 38.11] | 5.26 [5.19, 5.33] |
+| Exposed treated − all controls (pp) | 37.63 [37.49, 37.78] | 5.18 [5.11, 5.25] |
+| Naive gap / Wald | 1.32 [1.29, 1.36] | 1.65 [1.56, 1.75] |
+| Compliers' rate without the ad | 12.75% [12.02, 13.54] | 2.18% [2.01, 2.37] |
+
+*Whole released file; Poisson bootstrap over users with 2,000 replicates; released-file values, not real-world rates*
+
+The naive comparison of exposed and unexposed treated users overstates the Wald effect because exposure is selected toward active users. Absolute values depend on the withheld sampling rate (DATA.md, sampling-rate box); the naive-to-Wald ratio barely does. These values are a correctness check against published analyses of the file (`docs/prior_work.md`), not a finding.
+
+Source: `results/audit.json` → `s1`.
+<!-- END GENERATED: s1 -->
+
+## S2: what covariate adjustment does to the interval
+
+<!-- BEGIN GENERATED: s2 -->
+| Estimator | Relative visit lift | 95% CI width of the ITT relative to DiM's |
+|---|---|---|
+| HT-design (primary) | +27.7% [+26.7, +28.6] | 1.01 |
+| HT with p = 0.85 | +27.1% [+26.1, +28.0] | 1.01 |
+| CUPAC | +15.2% [+14.5, +15.9] | 0.85 |
+| Lin | +19.2% [+18.4, +19.9] | 0.89 |
+| AIPW-p̂ | +18.5% [+17.7, +19.2] | 0.90 |
+| AIPW, p = 0.85 | +18.3% [+17.6, +19.0] | 0.86 |
+| post-stratified (f6 x f7) | +24.3% [+23.4, +25.2] | 1.00 |
+
+*Whole released file; paired bucket bootstrap (Result 0); r = 1 for HT-design*
+
+Adjustment narrows the interval, but on this file it also moves the point estimate (Result 0), so the narrower interval is around a different quantity, not a free precision gain. Source: `results/audit.json` → `effects.s2_ci_width_ratio_vs_dim`.
+<!-- END GENERATED: s2 -->
+
+## S4: calibration of the per-exposure ranking
+
+Mean predicted incremental visits per exposure in each decile of τ̂c against the decile's HT-design ratio of incremental visits to exposures on the evaluation set.
+
+<!-- BEGIN GENERATED: s4 -->
+| Decile of τ̂c (1 = highest) | Users | Mean prediction | HT-design, within decile |
+|---|---|---|---|
+| 1 | 419,891 | 1179.99 | 334.20 [-190.72, 953.07] |
+| 2 | 419,891 | 834.29 | 141.85 [-244.93, 475.92] |
+| 3 | 419,891 | 643.91 | 708.51 [459.43, 986.86] |
+| 4 | 419,891 | 525.33 | 534.23 [386.86, 693.79] |
+| 5 | 419,890 | 425.96 | 545.42 [481.57, 610.89] |
+| 6 | 419,891 | 336.30 | 532.62 [486.12, 573.55] |
+| 7 | 419,891 | 257.45 | 401.96 [359.57, 438.30] |
+| 8 | 419,891 | 187.98 | 274.09 [235.13, 310.18] |
+| 9 | 419,891 | 120.79 | 188.37 [160.82, 219.25] |
+| 10 | 419,890 | 33.43 | 71.57 [49.77, 90.00] |
+
+*Unit: incremental visits per 1,000 paid exposures; prediction = the decile's mean of 1000 ITT̂\*/max(ê, f) (τc\*, the selected per-exposure ratio); observed = 1000 Σh^Y/Σh^D within the decile (HT-design); r = 1; 500 replicates. DiM and AIPW-p̂ versions are in the source file*
+
+The mean prediction lies above the decile's 95% interval in 2 deciles, inside it in 2 and below it in 6.
+
+Source: `results/robustness/s4_calibration.json` (drawn in `figures/per_exposure.png`).
+<!-- END GENERATED: s4 -->
+
+## Figures
+
+<!-- BEGIN GENERATED: figures -->
+- [`figures/overview.png`](figures/overview.png) (vector: `figures/overview.pdf`): Figure 1: (a) the design and release schematic with the reach × per-exposure split; (b) Result 0, the visit lift under each estimator beside each estimator's simulated bias; (c) incremental visits per user against the user budget for the reach and uplift rankings; (d) incremental visits against paid exposures for the uplift and per-exposure rankings.
+- [`figures/audit.png`](figures/audit.png) (vector: `figures/audit.pdf`): Result 0 in detail: per-feature balance on all rows, non-visitors and visitors; the footprint test; the lift under every estimator; each estimator's bias in both simulation designs.
+- [`figures/reach_share.png`](figures/reach_share.png) (vector: `figures/reach_share.pdf`): R(u) by user budget for both reach models, and the joint distribution of the uplift score and predicted reach.
+- [`figures/per_exposure.png`](figures/per_exposure.png) (vector: `figures/per_exposure.pdf`): G(b) by exposure budget for each non-visitor weight r, and the calibration of τ̂c by decile (S4).
+- `figures/thumbnail.png`: a small version of the headline results for link previews.
+
+Every figure is drawn by `scripts/08_figures.py` from `results/*.json` only.
+<!-- END GENERATED: figures -->
+
+## Reproduction and tests
+
+<!-- BEGIN GENERATED: reproduction -->
+The timing run of `make all` on a fresh clone has not been recorded yet (`results/reproduction.json`).
+<!-- END GENERATED: reproduction -->

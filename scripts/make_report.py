@@ -20,6 +20,7 @@ from ceu.io import read_json
 from ceu.readme_report import build_readme, load_results
 from ceu.report import build_data_card
 from ceu.results_report import build_results
+from ceu.robustness_report import build_results_extra
 
 DATA_CARD = ROOT / "DATA.md"
 RESULTS_MD = ROOT / "RESULTS.md"
@@ -48,7 +49,7 @@ def reports() -> dict:
             sim,
             read_json(RESULTS / "manifest.json"),
         )
-        out[RESULTS_MD] = (old, new)
+        out[RESULTS_MD] = (old, build_results_extra(new, load_results(ROOT)))
     return out
 
 
