@@ -2,9 +2,13 @@
 """Line coverage of src/ceu/ and scripts/ under the test suite, measured with Python
 3.12's sys.monitoring (PEP 669), so no coverage package is needed.
 
-    uv run python scripts/line_coverage.py [--out results/test_coverage.json] [-- PYTEST ARGS]
+    uv run python scripts/line_coverage.py [--label fast] [--out results/test_coverage.json]
+    uv run python scripts/line_coverage.py --label all -- -q
 
-Without pytest arguments it runs the fast suite (`-m "not slow"`, as CI does). A file's
+Without pytest arguments it runs the fast suite (`-m "not slow"`, as CI does). Each run is
+stored under its label in the output file (`runs` → label), so the fast suite and the full
+suite (which needs the download) sit side by side; other labels already in the file are
+kept. Test outcomes are also counted separately for tests marked `slow` and the rest. A file's
 executable lines are the line numbers of every code object compiled from it (co_lines),
 including `def` and `class` lines and module-level statements; a line counts as covered
 when the tests execute it at least once in this process. Code run in a subprocess (the
@@ -40,18 +44,23 @@ def executable_lines(path: Path) -> set[int]:
 
 
 class Outcomes:
-    """Counts of test outcomes, as pytest reports them."""
+    """Counts of test outcomes, as pytest reports them, overall and by the `slow` marker."""
 
     def __init__(self) -> None:
         self.counts = defaultdict(int)
+        self.by_marker = {"not slow": defaultdict(int), "slow": defaultdict(int)}
+
+    def _add(self, report, outcome: str) -> None:
+        self.counts[outcome] += 1
+        self.by_marker["slow" if "slow" in report.keywords else "not slow"][outcome] += 1
 
     def pytest_runtest_logreport(self, report) -> None:
         if report.when == "call":
-            self.counts[report.outcome] += 1
+            self._add(report, report.outcome)
         elif report.outcome == "skipped":
-            self.counts["skipped"] += 1
+            self._add(report, "skipped")
         elif report.outcome == "failed":
-            self.counts[f"error in {report.when}"] += 1
+            self._add(report, f"error in {report.when}")
 
     def pytest_deselected(self, items) -> None:
         self.counts["deselected"] += len(items)
@@ -60,6 +69,7 @@ class Outcomes:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--out", default=str(ROOT / "results" / "test_coverage.json"))
+    ap.add_argument("--label", default="fast", help="name of this run in the output file")
     ap.add_argument("pytest_args", nargs="*")
     args = ap.parse_args()
     pytest_args = args.pytest_args or ["-q", "-m", "not slow"]
@@ -107,18 +117,29 @@ def main() -> int:
             "percent": round(100 * n_hit / n_exec, 1),
         }
     rec = {
-        "description": "Line coverage under the test suite, measured with sys.monitoring "
-        "(scripts/line_coverage.py). Executable lines are the co_lines of every code object; "
-        "code run in subprocesses is not counted.",
         "written_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "pytest_args": pytest_args,
         "pytest_exit_code": int(code),
         "test_outcomes": dict(sorted(outcomes.counts.items())),
+        "test_outcomes_by_marker": {
+            m: dict(sorted(c.items())) for m, c in outcomes.by_marker.items()
+        },
         "totals": totals,
         "files": per_file,
     }
-    Path(args.out).write_text(json.dumps(rec, indent=2) + "\n")
-    print(json.dumps({"outcomes": rec["test_outcomes"], "totals": totals}))
+    out = Path(args.out)
+    runs = json.loads(out.read_text()).get("runs", {}) if out.exists() else {}
+    runs[args.label] = rec
+    doc = {
+        "description": "Line coverage under the test suite, measured with sys.monitoring "
+        "(scripts/line_coverage.py), one entry per labelled run: `fast` is the CI suite "
+        '(-m "not slow", synthetic data), `all` the full suite including the tests marked '
+        "slow, which need the download and the saved models. Executable lines are the co_lines "
+        "of every code object; code run in subprocesses is not counted.",
+        "runs": dict(sorted(runs.items())),
+    }
+    out.write_text(json.dumps(doc, indent=2) + "\n")
+    print(json.dumps({"label": args.label, "outcomes": rec["test_outcomes"], "totals": totals}))
     return int(code)
 
 

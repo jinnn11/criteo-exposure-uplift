@@ -448,7 +448,7 @@ def render_reproduction(res: dict) -> str:
             + "."
         )
     cov = res.get("test_coverage.json")
-    if cov is not None:
+    if cov is not None and {"all", "fast"} <= set(cov.get("runs", {})):
         full, fast = cov["runs"]["all"], cov["runs"]["fast"]
         by = full["test_outcomes_by_marker"]
         out += [

@@ -706,14 +706,23 @@ COV = "test_coverage.json"
 
 
 def render_tests(t: Tracer) -> str:
-    if COV not in t.results:
+    if not {"all", "fast"} <= set(t.results.get(COV, {}).get("runs", {})):
         return "Test counts and coverage have not been recorded yet (`results/test_coverage.json`)."
     runs = f"{COV}:runs"
     full, fast = f"{runs}/all", f"{runs}/fast"
     by = f"{full}/test_outcomes_by_marker"
+    other = [k for k, v in t.get(full + "/test_outcomes").items() if v and k != "passed"]
+    if other:
+        lead = (
+            f"Under the full suite {t.num(full + '/test_outcomes/passed', 'int')} tests pass and "
+            + ", ".join(f"{t.num(f'{full}/test_outcomes/{k}', 'int')} {k}" for k in other)
+            + ". Of the passing tests, "
+        )
+    else:
+        lead = f"The suite has {t.num(full + '/test_outcomes/passed', 'int')} tests, all passing: "
     return (
-        f"The suite has {t.num(full + '/test_outcomes/passed', 'int')} tests, all passing: "
-        f"{t.num(by + '/not slow/passed', 'int')} run on synthetic data without the download "
+        lead
+        + f"{t.num(by + '/not slow/passed', 'int')} run on synthetic data without the download "
         "(the CI suite, `make test`), and "
         f"{t.num(by + '/slow/passed', 'int')} check the downloaded file, the saved splits and "
         "models and the recorded order of selection and scoring (`make test-slow`). Line "

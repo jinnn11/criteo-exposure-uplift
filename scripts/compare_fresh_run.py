@@ -50,6 +50,9 @@ RUNTIME_KEYS = {
     "previous_runs",
 }
 TEXT_FILES = ["results/robustness/summary.md", "README.md", "RESULTS.md", "DATA.md"]
+# Results files that `make all` does not write: this comparison's own output and the test
+# coverage record (scripts/line_coverage.py).
+NOT_FROM_MAKE_ALL = {"results/reproduction.json", "results/test_coverage.json"}
 
 
 def utc() -> str:
@@ -86,7 +89,7 @@ def compare_json(repo: Path, clone: Path) -> dict:
         | {str(p.relative_to(clone)) for p in (clone / "results").rglob("*.json")}
     )
     for name in names:
-        if name == "results/reproduction.json":
+        if name in NOT_FROM_MAKE_ALL:
             continue
         a, b = repo / name, clone / name
         if not (a.exists() and b.exists()):
