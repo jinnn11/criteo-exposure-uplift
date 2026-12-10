@@ -11,7 +11,22 @@ estimator is computed twice:
   10% split (PREREGISTRATION.md, Amendment 1, A1.8), and LightGBM outcome models and
   all-rows propensity with the default settings;
 - with oracle nuisances: cell means on the true strata (test x activity).
-Each replication is cached under data/sim_cache/ so the grid resumes after a stop.
+
+Two designs (``--variant``):
+- ``per_test`` (the main grid; top-level keys ``design`` and ``cells``): every test is
+  re-balanced to exactly 85% treated;
+- ``unequal_arms`` (the second calibration; key ``unequal_arms``): tests enter at arm
+  ratios that rise with their baseline visit rate and only the pooled release is
+  re-balanced, with the arm-ratio spread calibrated so the test-encoding feature's
+  expected non-visitor z equals the file's largest non-visitor |z| among the 12 features
+  (results/audit.json -> balance.summary.nonvisitors.max_abs_z).
+
+Each replication is cached under data/sim_cache/, keyed by a fingerprint of its
+settings and of the code that computes it (``ceu.sim_run``), so the grid resumes after a
+stop and never reuses a replication computed with other settings or code.
+``--adopt-legacy`` converts the main grid's replications cached before fingerprints
+existed: it re-checks each file's settings, re-runs the replications named by
+``--verify`` in full and requires them to match, and only then re-files them.
 """
 
 from __future__ import annotations
@@ -20,30 +35,34 @@ import ceu  # noqa: F401  (sets thread caps before numpy loads)
 
 # isort: split
 import argparse
+import math
+import shutil
 import sys
 import time
-import zlib
+from datetime import UTC, datetime
+from pathlib import Path
 
 import numpy as np
 from scipy import stats
 
 from ceu import pipeline_sim as S
-from ceu import result0 as R
-from ceu.audit import auc_delong, quantile_bins
+from ceu import sim_run as SR
 from ceu.config import RESULTS, load_config, path, set_thread_caps
-from ceu.effects import bucket_sums, total_sums
 from ceu.io import read_json, update_json, write_json
-from ceu.nuisance import crossfit_lgb
 
 OUT = RESULTS / "pipeline_sim.json"
 CACHE = path("data/sim_cache")
 Q_GRID = [0.02, 0.05, 0.1, 0.3, 1.0]
 K_GRID = [3, 8]
-DESIGN_SEED = {3: 103, 8: 108}
+TIMING_KEYS = {"seconds", "fit_seconds"}
 
 
 def log(msg: str) -> None:
     print(f"[{time.strftime('%H:%M:%S')}] {msg}", flush=True)
+
+
+def now_utc() -> str:
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def targets_from_contract() -> dict[str, float]:
@@ -56,176 +75,184 @@ def targets_from_contract() -> dict[str, float]:
     }
 
 
-def post_strata(x: np.ndarray) -> tuple[np.ndarray, int]:
-    """x_test x x_act decile cells (the simulation's analogue of f6 x f7)."""
-    codes = []
-    for j in (1, 0):
-        _, inv = np.unique(quantile_bins(x[:, j].astype(np.float64)), return_inverse=True)
-        codes.append(inv)
-    cell = codes[0] * (codes[1].max() + 1) + codes[1]
-    _, cell = np.unique(cell, return_inverse=True)
-    return cell, int(cell.max()) + 1
-
-
-def evaluate(rel: S.Release, nuis: dict, p_nv: dict, strata, n_strata, clip, r_grid) -> dict:
-    y, t = rel.y, rel.t
-    inp = R.Inputs(
-        y=y,
-        t=t,
-        x_lin=rel.x,
-        mu0=nuis["mu0"],
-        mu1=nuis["mu1"],
-        g=nuis["g"],
-        p_all=nuis["p_all"],
-        p_nv=p_nv,
-        strata=strata,
-        n_strata=n_strata,
-        clip=clip,
-        r_grid=r_grid,
-        r_rows=1.0 / rel.q_k[rel.k],
+def z_target_from_audit() -> float:
+    """The file's largest non-visitor |z| over the 12 features (second calibration only)."""
+    return float(
+        read_json(RESULTS / "audit.json")["balance"]["summary"]["nonvisitors"]["max_abs_z"]
     )
-    sums = total_sums(bucket_sums(R.make_comp_fn(inp), y.size, np.zeros(y.size, np.int64), 1))
-    names = R.estimator_names(inp)
-    est = R.estimates(sums, names)
-    return {n: {"rel": float(v["rel"]), "itt": float(v["itt"])} for n, v in est.items()}
 
 
-def balance_check(rel: S.Release, g: np.ndarray, p: np.ndarray, clip, max_z: float) -> dict:
-    nv = rel.y == 0
-    w = R.ht_weights(rel.t[nv], np.clip(p[nv], *clip))
-    cols = {f: rel.x[nv, j] for j, f in enumerate(S.FEATURES)} | {"prognostic": g[nv]}
-    z = {k: float(R.weighted_balance(v, rel.t[nv], w)["z"]) for k, v in cols.items()}
-    return {
-        "z": z,
-        "max_abs_z": max(abs(v) for v in z.values()),
-        "passed": all(abs(v) < max_z for v in z.values()),
-    }
+# ---------------------------------------------------------------------------
+# Fingerprinted cache
+# ---------------------------------------------------------------------------
+def cache_file(cache: Path, fp: dict) -> Path:
+    s = fp["settings"]
+    tag = "" if s["fit"] else "_nofit"
+    return (
+        cache
+        / f"{s['variant']}_K{s['K']}_q{s['q']:g}_rep{s['rep']}_n{s['n_release']}{tag}_{fp['key']}.json"
+    )
 
 
-def footprint_slope(p_all, mu0, mu1) -> float:
-    lx, gx = R.footprint_xy(p_all, mu0, mu1)
-    return float(np.cov(gx, lx)[0, 1] / np.var(gx, ddof=1))
+def load_cached(f, fp: dict) -> dict | None:
+    if not f.exists():
+        return None
+    rec = read_json(f)
+    if rec.get("fingerprint") != fp:
+        raise RuntimeError(f"{f.name}: stored fingerprint differs from the current one")
+    return rec["result"]
 
 
-def run_rep(cfg, K: int, q: float, rep: int, n_release: int, targets, fit: bool) -> dict:
-    design = S.make_design(K, DESIGN_SEED[K])
-    par, calib = S.calibrate(design, q, targets)
-    n_orig = S.n_orig_for_release(design, par, q, n_release)
-    tr = S.truth(design, par, q, n_orig)
-    seed = zlib.crc32(f"{K}-{q}-{rep}".encode()) + cfg["seed"]
-    rng = np.random.default_rng(seed)
-    t0 = time.time()
-    rel = S.sample_release(design, par, q, n_orig, rng)
-    clip = tuple(cfg["propensity_clip"])
-    r_grid = [float(r) for r in cfg["r_headline"]]
-    strata, n_strata = post_strata(rel.x)
-    nv = rel.y == 0
-    o = S.oracle_nuisances(rel)
-    const = np.full(rel.y.size, rel.t[nv].mean())
-    out = {
-        "K": K,
-        "q": q,
-        "rep": rep,
-        "seed": int(seed),
-        "rows": int(rel.y.size),
-        "released": {
-            "treated_share": float(rel.t.mean()),
-            "visit_rate_treated": float(rel.y[rel.t == 1].mean()),
-            "visit_rate_control": float(rel.y[rel.t == 0].mean()),
-            "exposure_rate_treated": float(rel.d[rel.t == 1].mean()),
-        },
-        "truth": tr,
-        "calibration": {"params": par.__dict__, **calib},
-        "oracle_auc": {
-            "p_nv_among_nonvisitors": auc_delong(rel.t[nv], o["p_nv"][nv])["auc"],
-            "p_all_all_rows": auc_delong(rel.t, o["p_all"])["auc"],
-        },
-    }
-    nuis_sets = {"oracle": ({k: o[k] for k in ("mu0", "mu1", "g", "p_all")}, {"oracle": o["p_nv"]})}
-    if fit:
-        th, seed0 = cfg["threads"], cfg["seed"]
-        lg = cfg["lightgbm"]
-        cf = {
-            "folds": 5,
-            "inner_share": cfg["audit"]["crossfit_inner_val_share"],
-            "seed": seed0,
-            "threads": th,
-        }
-        quiet = lambda _m: None  # noqa: E731
-        fits, info = {}, {}
-        t1 = time.time()
-        fits["p_nv"], info["p_nv"] = crossfit_lgb(
-            rel.x, rel.t, rel.keys, nv, lg["propensity_nv"], **cf, log=quiet
+def _numeric_diffs(a, b, where="") -> list[str]:
+    """Leaves of a and b that differ (numbers beyond 1e-9 relative), timings ignored."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        out = []
+        for k in sorted(set(a) | set(b)):
+            if k in TIMING_KEYS:
+                continue
+            if k not in a or k not in b:
+                out.append(f"{where}.{k}: missing on one side")
+            else:
+                out += _numeric_diffs(a[k], b[k], f"{where}.{k}")
+        return out
+    if isinstance(a, list) and isinstance(b, list):
+        if len(a) != len(b):
+            return [f"{where}: lengths {len(a)} vs {len(b)}"]
+        return [
+            d
+            for i, (x, y) in enumerate(zip(a, b, strict=True))
+            for d in _numeric_diffs(x, y, f"{where}[{i}]")
+        ]
+    if isinstance(a, bool) or isinstance(b, bool) or not isinstance(a, int | float):
+        return [] if a == b else [f"{where}: {a!r} vs {b!r}"]
+    if not isinstance(b, int | float):
+        return [f"{where}: {a!r} vs {b!r}"]
+    if math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-12):
+        return []
+    return [f"{where}: {a!r} vs {b!r}"]
+
+
+def adopt_legacy(cfg, cache, reps_n: int, n_release: int, targets, verify: set) -> None:
+    """Re-file the main grid's pre-fingerprint replications after re-checking them.
+
+    For every legacy file the stored K, q, rep, seed, row count, truth and calibration
+    must equal what the current code computes (the row count is in the file name); the replications in ``verify`` are re-run
+    in full and must match apart from timings. Nothing is adopted unless every check
+    passes. Legacy files are moved to data/sim_cache/legacy_adopted/.
+    """
+    plan = []
+    for rep in range(reps_n):
+        for K in K_GRID:
+            for q in Q_GRID:
+                legacy = cache / f"K{K}_q{q:g}_rep{rep}_n{n_release}.json"
+                if not legacy.exists():
+                    continue
+                old = read_json(legacy)
+                design, par, calib = SR.cell_design("per_test", K, q, targets, None, n_release)
+                tr = S.truth(design, par, q, S.n_orig_for_release(design, par, q, n_release))
+                fresh = {
+                    "K": K,
+                    "q": q,
+                    "rep": rep,
+                    "seed": SR.rep_seed(cfg, "per_test", K, q, rep),
+                    "truth": tr,
+                    "calibration": {"params": par.__dict__, **calib},
+                }
+                diffs = _numeric_diffs({k: old[k] for k in fresh}, fresh)
+                if diffs:
+                    raise SystemExit(f"{legacy.name}: settings differ: {diffs[:5]}")
+                rerun = (K, q, rep) in verify
+                if rerun:
+                    log(f"verify: re-running K={K} q={q:g} rep={rep} in full ...")
+                    new = SR.run_rep(cfg, K, q, rep, n_release, targets, fit=True)
+                    diffs = _numeric_diffs(old, new)
+                    if diffs:
+                        raise SystemExit(f"{legacy.name}: re-run differs: {diffs[:5]}")
+                    log(f"verify: K={K} q={q:g} rep={rep} matches the cached replication")
+                plan.append((legacy, old, K, q, rep, rerun))
+    missing = verify - {(K, q, rep) for _, _, K, q, rep, _ in plan}
+    if missing:
+        raise SystemExit(f"--verify names replications with no legacy file: {sorted(missing)}")
+    done = cache / "legacy_adopted"
+    done.mkdir(exist_ok=True)
+    for legacy, old, K, q, rep, rerun in plan:
+        fp = SR.fingerprint(
+            SR.rep_settings(cfg, "per_test", K, q, rep, n_release, targets, True, None)
         )
-        fits["mu0"], info["mu0"] = crossfit_lgb(
-            rel.x, rel.y, rel.keys, rel.t == 0, lg["default"], **cf, log=quiet
-        )
-        fits["mu1"], info["mu1"] = crossfit_lgb(
-            rel.x, rel.y, rel.keys, rel.t == 1, lg["default"], **cf, log=quiet
-        )
-        fits["p_all"], info["p_all"] = crossfit_lgb(
-            rel.x, rel.t, rel.keys, None, lg["default"], **cf, log=quiet
-        )
-        # Prognostic score from the fitted parts: P(Y|X) = p(X) mu1(X) + (1 - p(X)) mu0(X).
-        fits["g"] = fits["p_all"] * fits["mu1"] + (1 - fits["p_all"]) * fits["mu0"]
-        out["fit_seconds"] = time.time() - t1
-        out["best_iterations"] = {k: [i["best_iteration"] for i in v] for k, v in info.items()}
-        out["fitted_auc"] = {
-            "p_nv_among_nonvisitors": auc_delong(rel.t[nv], fits["p_nv"][nv])["auc"],
-            "corr_p_nv_with_oracle": float(np.corrcoef(fits["p_nv"], o["p_nv"])[0, 1]),
-        }
-        nuis_sets["fitted"] = (
-            {k: fits[k] for k in ("mu0", "mu1", "g", "p_all")},
-            {"lgb": fits["p_nv"]},
-        )
-    for name, (nuis, pnv) in nuis_sets.items():
-        est = evaluate(rel, nuis, pnv | {"const": const}, strata, n_strata, clip, r_grid)
-        model = next(iter(pnv))
-        dim, adj = est["dim"]["itt"], est[R.ADJUSTED]["itt"]
-        f = {
-            v: (est[v]["itt"] - adj) / (dim - adj)
-            for v in [f"ht_{model}", *[f"ht_{model}_r{r:g}" for r in r_grid], f"ht_{model}_trueq"]
-            + ["ht_const", *[f"ht_const_r{r:g}" for r in r_grid]]
-        }
-        f["true"] = (tr["itt_per_released_row"] - adj) / (dim - adj)
-        out[name] = {
-            "estimates": est,
-            "F": f,
-            "balance": {
-                model: balance_check(
-                    rel, nuis["g"], pnv[model], clip, cfg["audit"]["weighted_balance_max_abs_z"]
-                ),
-                "const": balance_check(
-                    rel, nuis["g"], const, clip, cfg["audit"]["weighted_balance_max_abs_z"]
-                ),
+        rec = {
+            "fingerprint": fp,
+            "provenance": {
+                "adopted_from_legacy_file": legacy.name,
+                "adopted_utc": now_utc(),
+                "settings_rechecked": True,
+                "full_rerun_matched": rerun,
+                "note": "computed before cache fingerprints existed; per-replication code "
+                "unchanged since (git), settings re-checked, the replications marked "
+                "full_rerun_matched re-run under the fingerprinted code with identical output",
             },
-            "footprint_slope": footprint_slope(nuis["p_all"], nuis["mu0"], nuis["mu1"]),
-            "p_nv_clip_rate": float(((pnv[model] < clip[0]) | (pnv[model] > clip[1])).mean()),
+            "result": old,
         }
-    out["seconds"] = time.time() - t0
-    return out
+        write_json(rec, cache_file(cache, fp))
+        shutil.move(str(legacy), done / legacy.name)
+    log(f"adopted {len(plan)} legacy replications ({len(verify)} re-run in full)")
 
 
+# ---------------------------------------------------------------------------
+# Aggregation
+# ---------------------------------------------------------------------------
 def mc_summary(values: list[float], truth: float) -> dict:
+    """Bias of one estimator over replications (points of relative lift).
+
+    The pre-registered Monte Carlo CI is a t interval over replications. With three
+    replications it has two degrees of freedom, so it is wide and its width is itself
+    imprecise; each replication's bias and their SD are stored beside it, and the
+    summaries quote those and the exact expectations (``exact_expected_bias_pts``).
+    """
     v = np.asarray(values, dtype=np.float64)
     n = v.size
     bias = 100 * (v - truth)
     m = float(bias.mean())
-    h = float(stats.t.ppf(0.975, n - 1) * bias.std(ddof=1) / np.sqrt(n)) if n > 1 else float("nan")
+    sd = float(bias.std(ddof=1)) if n > 1 else float("nan")
+    h = float(stats.t.ppf(0.975, n - 1) * sd / np.sqrt(n)) if n > 1 else float("nan")
     return {
         "mean_rel_pct": float(100 * v.mean()),
         "bias_pts": m,
         "bias_ci95_pts": [m - h, m + h],
-        "reps": n,
+        "bias_per_rep_pts": bias.tolist(),
+        "mc_sd_pts": sd,
+        "reps": int(n),
     }
 
 
-def aggregate(cfg, reps: dict, n_release: int) -> dict:
+def exact_expected_bias(truth: dict) -> dict:
+    """Exact expected biases (points) from the expected release, no sampling noise.
+
+    ``dim``: the difference in means. ``ht_design_true_strata``: plain HT-design with
+    the true strata propensity among non-visitors (the target of a perfect p_nv).
+    ``ht_design_true_strata_corrected_at_true_q``: the same, R2(c)-corrected at each
+    test's true rate (0 by construction). ``adjusted_true_strata``: covariate
+    adjustment with the true strata conditionals (the target of AIPW with perfect
+    outcome models).
+    """
+    rl = truth["rel_lift"]
+    return {
+        "dim": 100 * (truth["expected_dim_rel"] - rl),
+        "ht_design_true_strata": 100 * (truth["expected_ht_design_oracle_rel"] - rl),
+        "ht_design_true_strata_corrected_at_true_q": 0.0,
+        "adjusted_true_strata": 100 * (truth["expected_adjusted_oracle_rel"] - rl),
+    }
+
+
+def aggregate_cells(variant: str, reps: dict, n_release: int) -> list[dict]:
     cells = []
     for (K, q), rs in sorted(reps.items()):
         truth = rs[0]["truth"]["rel_lift"]
-        design = S.make_design(K, DESIGN_SEED[K])
-        par = S.Params(**rs[0]["calibration"]["params"])
+        base = S.make_design(K, SR.DESIGN_SEED[K])
+        calib = rs[0]["calibration"]
+        design = (
+            base if variant == "per_test" else S.unequal_arms(base, calib["arm_ratio_spread_s"])
+        )
+        par = S.Params(**calib["params"])
         n_orig = S.n_orig_for_release(design, par, q, n_release)
         # Unweighted non-visitor balance: the balance check with a constant propensity.
         nv_z = [r.get("fitted", r["oracle"])["balance"]["const"]["z"] for r in rs]
@@ -235,7 +262,8 @@ def aggregate(cfg, reps: dict, n_release: int) -> dict:
             "reps": len(rs),
             "truth_rel_lift_pct": 100 * truth,
             "truth": rs[0]["truth"],
-            "calibration": rs[0]["calibration"],
+            "exact_expected_bias_pts": exact_expected_bias(rs[0]["truth"]),
+            "calibration": calib,
             "qualitative_pattern": {
                 "expected": S.expected_balance(design, par, q, n_orig),
                 "nonvisitor_z_mean": {f: float(np.mean([z[f] for z in nv_z])) for f in nv_z[0]},
@@ -248,11 +276,17 @@ def aggregate(cfg, reps: dict, n_release: int) -> dict:
             if name not in rs[0]:
                 continue
             est_names = rs[0][name]["estimates"].keys()
+            gap = [
+                100
+                * (r[name]["estimates"]["dim"]["rel"] - r[name]["estimates"]["aipw_phat"]["rel"])
+                for r in rs
+            ]
             cell[name] = {
                 "bias_vs_truth": {
                     e: mc_summary([r[name]["estimates"][e]["rel"] for r in rs], truth)
                     for e in est_names
                 },
+                "dim_minus_aipw_phat_pts": {"mean": float(np.mean(gap)), "per_rep": gap},
                 "F": {
                     v: {
                         "mean": float(np.mean([r[name]["F"][v] for r in rs])),
@@ -280,38 +314,83 @@ def aggregate(cfg, reps: dict, n_release: int) -> dict:
             )
             cell["fit_seconds_mean"] = float(np.mean([r["fit_seconds"] for r in rs]))
         cells.append(cell)
-    return {
-        "label": "Simulation of the documented release pipeline with a known truth. Every number "
-        "here is simulated; none is a property of the released file.",
-        "design": {
-            "q_grid": Q_GRID,
-            "K_grid": K_GRID,
-            "design_seeds": DESIGN_SEED,
-            "rows_per_release": n_release,
-            "truth": "original relative visit lift in the released mix of tests (tests weighted by "
-            "the users they keep after re-balancing, before negative sampling)",
-            "bias": "estimate minus truth, in points of relative lift (100 x difference); 95% "
-            "Monte Carlo CI over replications (t interval)",
-            "fitted": "p_nv: pre-registered LightGBM settings, 5-fold cross-fitted, early stopping on "
-            "an inner 10% split of non-visitors; mu0, mu1, all-rows p: LightGBM default settings, "
-            "5-fold; prognostic score g = p mu1 + (1 - p) mu0",
-            "oracle": "cell means on the true strata (test x activity level)",
-            "estimators": "dim, ht_085 (HT with p = 0.85), ht_<model> (HT-design), ht_<model>_r<r> "
-            "(R2(c) at r), ht_<model>_trueq (corrected at each test's true q), aipw_phat, aipw_085, "
-            "cupac, lin, poststrat (x_test x x_act decile cells); ht_const* use a constant propensity",
-            "F": "(ITT_HT - ITT_aipw_phat) / (ITT_DiM - ITT_aipw_phat); F['true'] uses the true "
-            "incremental visits per released row",
-            "qualitative_pattern": "expected: SMD and z (treated minus control) of x_act and "
-            "x_test by population, from the expected release at its size (no sampling noise); "
-            "nonvisitor_z_mean: unweighted z among non-visitors on the sampled releases (the "
-            "balance check with a constant propensity), mean over replications",
-        },
-        "cells": cells,
+    return cells
+
+
+DESIGN_NOTES = {
+    "truth": "original relative visit lift in the released mix of tests (tests weighted by "
+    "the users they keep after re-balancing, before negative sampling)",
+    "bias": "estimate minus truth, in points of relative lift (100 x difference): mean over "
+    "replications with the pre-registered 95% Monte Carlo CI (t interval, df = replications "
+    "- 1; with 3 replications it is wide and its own width is imprecise), each "
+    "replication's bias and their SD; exact_expected_bias_pts gives the exact expectations "
+    "that exist without sampling noise",
+    "fitted": "p_nv: pre-registered LightGBM settings, 5-fold cross-fitted, early stopping on "
+    "an inner 10% split of non-visitors; mu0, mu1, all-rows p: LightGBM default settings, "
+    "5-fold; prognostic score g = p mu1 + (1 - p) mu0",
+    "oracle": "cell means on the true strata (test x activity level)",
+    "estimators": "dim, ht_085 (HT with p = 0.85), ht_<model> (HT-design), ht_<model>_r<r> "
+    "(R2(c) at r), ht_<model>_trueq (corrected at each test's true q), aipw_phat, aipw_085, "
+    "cupac, lin, poststrat (x_test x x_act decile cells); ht_const* use a constant propensity",
+    "F": "(ITT_HT - ITT_aipw_phat) / (ITT_DiM - ITT_aipw_phat); F['true'] uses the true "
+    "incremental visits per released row",
+    "qualitative_pattern": "expected: SMD and z (treated minus control) of x_act and "
+    "x_test by population, from the expected release at its size (no sampling noise); "
+    "nonvisitor_z_mean: unweighted z among non-visitors on the sampled releases (the "
+    "balance check with a constant propensity), mean over replications",
+    "cache": "each replication is cached under a fingerprint of its settings and of the "
+    "code that computes it (ceu.sim_run.code_sha256); see each cell's code_sha256",
+}
+
+
+def aggregate(variant: str, reps: dict, n_release: int, z_target: float | None) -> dict:
+    design = {
+        "q_grid": Q_GRID,
+        "K_grid": K_GRID,
+        "design_seeds": SR.DESIGN_SEED,
+        "rows_per_release": n_release,
+        "code_sha256": SR.code_sha256(),
+        **DESIGN_NOTES,
     }
+    if variant == "per_test":
+        design["release"] = "every test re-balanced to exactly 85% treated after negative sampling"
+        return {
+            "label": "Simulation of the documented release pipeline with a known truth. Every "
+            "number here is simulated; none is a property of the released file.",
+            "design": design,
+            "cells": aggregate_cells(variant, reps, n_release),
+        }
+    design["release"] = (
+        "second calibration: tests enter at arm ratios logit(pi_k) = logit(0.85) + s z_k, "
+        "z_k the test's standardized baseline-visit shift (tests that visit more hold more "
+        "treated users; x_test orders tests by it); negative sampling as in the main grid; "
+        "then only the pooled release is re-balanced to 85% treated. s is solved per cell "
+        "with the four marginals so the expected non-visitor z of x_test equals the target"
+    )
+    design["z_target_x_test_nonvisitors"] = {
+        "value": z_target,
+        "source": "results/audit.json -> balance.summary.nonvisitors.max_abs_z (the file's "
+        "largest non-visitor |z| among the 12 features)",
+    }
+    return {
+        "label": "Second calibration of the release-pipeline simulation: design-level "
+        "imbalance as strong as the released file's. Every number here is simulated.",
+        "design": design,
+        "cells": aggregate_cells(variant, reps, n_release),
+    }
+
+
+def parse_verify(text: str) -> set:
+    out = set()
+    for item in filter(None, (s.strip() for s in text.split(","))):
+        K, q, rep = item.split(":")
+        out.add((int(K), float(q), int(rep)))
+    return out
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--variant", choices=SR.VARIANTS, default="per_test")
     ap.add_argument("--reps", type=int, default=None, help="full-size replications per cell")
     ap.add_argument(
         "--rows", type=int, default=None, help="rows per release (default: the real file's)"
@@ -319,6 +398,14 @@ def main() -> int:
     ap.add_argument("--no-fit", action="store_true", help="oracle nuisances only (fast)")
     ap.add_argument("--cache", default=str(CACHE))
     ap.add_argument("--out", default=str(OUT))
+    ap.add_argument(
+        "--adopt-legacy",
+        action="store_true",
+        help="re-file the main grid's pre-fingerprint cache after re-checking it, then stop",
+    )
+    ap.add_argument(
+        "--verify", default="", help="with --adopt-legacy: K:q:rep,... re-run in full first"
+    )
     args = ap.parse_args()
     cfg = load_config()
     set_thread_caps(cfg["threads"])
@@ -327,31 +414,38 @@ def main() -> int:
     targets = targets_from_contract()
     cache = path(args.cache)
     cache.mkdir(parents=True, exist_ok=True)
+    if args.adopt_legacy:
+        adopt_legacy(cfg, cache, reps_n, n_release, targets, parse_verify(args.verify))
+        return 0
+    z_target = z_target_from_audit() if args.variant == "unequal_arms" else None
+    fit = not args.no_fit
     reps: dict = {}
     for rep in range(reps_n):  # rep-major order: every cell gets rep 0 before any gets rep 1
         for K in K_GRID:
             for q in Q_GRID:
-                f = (
-                    cache
-                    / f"K{K}_q{q:g}_rep{rep}_n{n_release}{'_nofit' if args.no_fit else ''}.json"
+                fp = SR.fingerprint(
+                    SR.rep_settings(cfg, args.variant, K, q, rep, n_release, targets, fit, z_target)
                 )
-                if f.exists():
-                    r = read_json(f)
-                else:
-                    log(f"K={K} q={q:g} rep={rep} ...")
-                    r = run_rep(cfg, K, q, rep, n_release, targets, fit=not args.no_fit)
-                    write_json(r, f)
+                f = cache_file(cache, fp)
+                r = load_cached(f, fp)
+                if r is None:
+                    log(f"{args.variant} K={K} q={q:g} rep={rep} ...")
+                    r = SR.run_rep(cfg, K, q, rep, n_release, targets, fit, args.variant, z_target)
+                    write_json({"fingerprint": fp, "result": r}, f)
                     fx = r.get("fitted", r["oracle"])["estimates"]
                     log(
-                        f"K={K} q={q:g} rep={rep}: {r['seconds']:.0f}s; truth "
+                        f"{args.variant} K={K} q={q:g} rep={rep}: {r['seconds']:.0f}s; truth "
                         f"{100 * r['truth']['rel_lift']:.2f}%, DiM {100 * fx['dim']['rel']:.2f}%, "
                         f"AIPW-p {100 * fx['aipw_phat']['rel']:.2f}%"
                     )
                 reps.setdefault((K, q), []).append(r)
-    res = aggregate(cfg, reps, n_release)
+    res = aggregate(args.variant, reps, n_release, z_target)
     if args.out == str(OUT):
-        for k, v in res.items():
-            update_json(OUT, k, v)
+        if args.variant == "per_test":
+            for k, v in res.items():
+                update_json(OUT, k, v)
+        else:
+            update_json(OUT, args.variant, res)
     else:
         write_json(res, args.out)
     log(f"wrote {args.out}")
