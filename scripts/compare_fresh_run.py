@@ -4,8 +4,9 @@
     python3 scripts/compare_fresh_run.py --clone DIR --runtime JSON [--out PATH]
 
 DIR is a clone of this repository in which `make all` ran from an empty data/ directory
-(scripts/time_make_all.py wrote JSON, its timing file). Every JSON file under results/ is
-compared value by value. A difference counts as a runtime field when its path passes
+(scripts/time_make_all.py wrote JSON, its timing file). Every JSON file under results/ and
+docs/data/ is compared value by value with the same file as committed at the clone's commit
+(or at ``--against``), so that commits made here after the clone are not part of the check. A difference counts as a runtime field when its path passes
 through a key that records when, how long, or from which commit something ran (RUNTIME_KEYS)
 or an event log; every other difference is listed with its path and both values, for the
 write-up to explain. results/robustness/summary.md and the generated reports are compared
@@ -82,21 +83,36 @@ def short(v) -> str:
     return s if len(s) <= 120 else s[:117] + "..."
 
 
-def compare_json(repo: Path, clone: Path) -> dict:
-    files = {}
-    names = sorted(
-        {str(p.relative_to(repo)) for p in (repo / "results").rglob("*.json")}
-        | {str(p.relative_to(clone)) for p in (clone / "results").rglob("*.json")}
+def committed_results(repo: Path, commit: str) -> dict[str, str]:
+    """Every results/*.json (and the demo's curves) as committed at ``commit``: name -> text."""
+    r = subprocess.run(
+        ["git", "-C", str(repo), "ls-tree", "-r", "--name-only", commit, "results", "docs/data"],
+        capture_output=True,
+        text=True,
+        check=True,
     )
-    for name in names:
+    names = [n for n in r.stdout.splitlines() if n.endswith(".json")]
+    return {n: committed_text(repo, commit, n) for n in names}
+
+
+def compare_json(repo: Path, clone: Path, commit: str) -> dict:
+    """The clone's results against this repository's results as committed at ``commit`` (the
+    commit the clone was made from, so later commits here are not part of the check)."""
+    files = {}
+    ours = committed_results(repo, commit)
+    theirs = {
+        str(p.relative_to(clone)): p.read_text()
+        for d in ("results", "docs/data")
+        for p in (clone / d).rglob("*.json")
+    }
+    for name in sorted(set(ours) | set(theirs)):
         if name in NOT_FROM_MAKE_ALL:
             continue
-        a, b = repo / name, clone / name
-        if not (a.exists() and b.exists()):
-            files[name] = {"status": "missing in " + ("clone" if a.exists() else "repository")}
+        if name not in ours or name not in theirs:
+            files[name] = {"status": "missing in " + ("clone" if name in ours else "repository")}
             continue
         out: list = []
-        diff(json.loads(a.read_text()), json.loads(b.read_text()), [], out)
+        diff(json.loads(ours[name]), json.loads(theirs[name]), [], out)
         runtime = [d for d in out if is_runtime(d[0])]
         other = [d for d in out if not is_runtime(d[0])]
         status = "identical" if not out else ("runtime fields only" if not other else "differs")
@@ -147,10 +163,16 @@ def main() -> int:
     ap.add_argument("--clone", required=True)
     ap.add_argument("--runtime", required=True, help="the timing JSON of time_make_all.py")
     ap.add_argument("--out", default=str(ROOT / "results" / "reproduction.json"))
+    ap.add_argument(
+        "--against",
+        default=None,
+        help="the commit whose committed results are compared (default: the clone's commit)",
+    )
     args = ap.parse_args()
     clone = Path(args.clone).resolve()
     timing = json.loads(Path(args.runtime).read_text())
-    files = compare_json(ROOT, clone)
+    commit = args.against or timing["repository_head"]
+    files = compare_json(ROOT, clone, commit)
     counts = {}
     for f in files.values():
         counts[f["status"]] = counts.get(f["status"], 0) + 1
@@ -159,10 +181,12 @@ def main() -> int:
         "description": "A fresh clone of this repository ran every target of `make all` from "
         "an empty data/ directory, one target at a time (scripts/time_make_all.py); its "
         "results/*.json were then compared value by value with this repository's "
-        "(scripts/compare_fresh_run.py). Runtime fields are times, durations, commit hashes "
+        "(scripts/compare_fresh_run.py), as committed at compared_against_commit. Runtime fields "
+        "are times, durations, commit hashes "
         "and run logs (runtime_keys).",
         "compared_utc": utc(),
         "clone_head": timing.get("repository_head"),
+        "compared_against_commit": commit,
         "runtime_keys": sorted(RUNTIME_KEYS),
         "runtime": {
             "hardware": timing["hardware"],
@@ -194,7 +218,7 @@ def main() -> int:
         },
         "json_files": files,
         "json_summary": {"files_compared": len(files), **counts},
-        "text_files": compare_text(ROOT, clone, timing["repository_head"]),
+        "text_files": compare_text(ROOT, clone, commit),
     }
     out = Path(args.out)
     out.write_text(json.dumps(rec, indent=2, ensure_ascii=False) + "\n")

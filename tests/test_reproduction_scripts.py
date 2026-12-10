@@ -66,16 +66,29 @@ def test_runtime_paths_are_told_apart_from_results(compare):
     assert not compare.is_runtime(["h1", "by_estimator", "ht", "quoted", "R_10", "point"])
 
 
-def test_compare_json_skips_files_make_all_does_not_write(compare, tmp_path):
+def _git(repo, *args):
+    import subprocess
+
+    subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True)
+
+
+def test_compare_json_uses_the_committed_results_and_skips_files_make_all_does_not_write(
+    compare, tmp_path
+):
     repo, clone = tmp_path / "repo", tmp_path / "clone"
     for root in (repo, clone):
         (root / "results").mkdir(parents=True)
     (repo / "results" / "test_coverage.json").write_text("{}")
     (repo / "results" / "reproduction.json").write_text("{}")
     (repo / "results" / "a.json").write_text(json.dumps({"v": 1, "seconds": 2}))
+    _git(repo, "init", "-q")
+    _git(repo, "add", "results")
+    _git(repo, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "r")
+    # a later, uncommitted change in the repository is not part of the comparison
+    (repo / "results" / "a.json").write_text(json.dumps({"v": 2, "seconds": 2}))
     (clone / "results" / "a.json").write_text(json.dumps({"v": 1, "seconds": 9}))
     (clone / "results" / "b.json").write_text("{}")
-    files = compare.compare_json(repo, clone)
+    files = compare.compare_json(repo, clone, "HEAD")
     assert set(files) == {"results/a.json", "results/b.json"}
     assert files["results/a.json"]["status"] == "runtime fields only"
     assert files["results/b.json"]["status"] == "missing in repository"
