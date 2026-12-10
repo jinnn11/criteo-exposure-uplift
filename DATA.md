@@ -96,7 +96,7 @@ Before this repository converted the data, public count queries over the full fi
 
 ## Integrity audit (Result 0)
 
-Criteo's privacy subsampling kept visitors and dropped non-visitors, so users whom the ad persuaded survive mostly in the treated arm and the ad's own effect shows up as imbalance. The audit measures how much of the usual covariate-adjusted "correction" is that footprint, with estimator rules fixed in advance in [`PREREGISTRATION.md`](PREREGISTRATION.md). The summary below is generated from `results/` by `make report`:
+If Criteo's privacy subsampling kept visitors and dropped non-visitors (the working assumption in caveat 1 above), users whom the ad persuaded survive mostly in the treated arm, and the ad's own effect shows up as imbalance. The audit measures how much of the usual covariate-adjusted "correction" is that footprint, with estimator rules fixed in advance in [`PREREGISTRATION.md`](PREREGISTRATION.md). The summary below is generated from `results/` by `make report`:
 
 <!-- BEGIN GENERATED: result0 -->
 On the released file, the ad's relative visit lift is +27.7% [+26.7, +28.6] with the pre-registered design-based estimator (HT-design), +27.1% [+26.1, +28.0] with the plain difference in means, and +18.5% [+17.7, +19.2] with covariate adjustment (AIPW with the all-rows propensity; the other adjusted estimators give +15.2% to +24.3%), all with 95% paired bootstrap intervals. The paired differences, in points of relative lift, are +0.66 [+0.46, +0.86] for HT-design minus the difference in means, +9.28 [+8.74, +9.83] for HT-design minus AIPW and +8.62 [+8.11, +9.15] for the difference in means minus AIPW.
