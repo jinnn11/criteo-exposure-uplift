@@ -33,7 +33,8 @@
     "R2 AIPW-p\u0302, r = 5, 20",
     "R3 duplicates dropped",
     "R3 cluster bootstrap",
-    "R5 floors 1% and 5%, DR-Wald",
+    "R5 floors 1% and 5% (identical sets)",
+    "R5 DR-Wald",
     "R6 split seed 1",
     "R6 split seed 2",
     "R7 conversions"
@@ -88,7 +89,11 @@
           "holds": true,
           "note": "holds"
         },
-        "R5 floors 1% and 5%, DR-Wald": {
+        "R5 floors 1% and 5% (identical sets)": {
+          "holds": null,
+          "note": "not applicable"
+        },
+        "R5 DR-Wald": {
           "holds": null,
           "note": "not applicable"
         },
@@ -158,7 +163,11 @@
           "holds": true,
           "note": "holds"
         },
-        "R5 floors 1% and 5%, DR-Wald": {
+        "R5 floors 1% and 5% (identical sets)": {
+          "holds": null,
+          "note": "not applicable"
+        },
+        "R5 DR-Wald": {
           "holds": null,
           "note": "not applicable"
         },
@@ -228,7 +237,11 @@
           "holds": true,
           "note": "holds"
         },
-        "R5 floors 1% and 5%, DR-Wald": {
+        "R5 floors 1% and 5% (identical sets)": {
+          "holds": null,
+          "note": "not applicable"
+        },
+        "R5 DR-Wald": {
           "holds": null,
           "note": "not applicable"
         },
@@ -298,7 +311,11 @@
           "holds": true,
           "note": "holds"
         },
-        "R5 floors 1% and 5%, DR-Wald": {
+        "R5 floors 1% and 5% (identical sets)": {
+          "holds": null,
+          "note": "not applicable"
+        },
+        "R5 DR-Wald": {
           "holds": null,
           "note": "not applicable"
         },
@@ -368,7 +385,11 @@
           "holds": true,
           "note": "holds"
         },
-        "R5 floors 1% and 5%, DR-Wald": {
+        "R5 floors 1% and 5% (identical sets)": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R5 DR-Wald": {
           "holds": false,
           "note": "G(10%) CI below 0 (primary: includes 0)"
         },
@@ -385,8 +406,8 @@
           "note": "holds"
         }
       },
-      "checks_applicable": 15,
-      "checks_holding": 10,
+      "checks_applicable": 16,
+      "checks_holding": 11,
       "holds_everywhere": false
     }
   ],
@@ -428,23 +449,14 @@
     "R10": "correctness anchor: the replication of Fernandez-Loria et al. (results/replication_fl.json, RESULTS.md S3); it does not re-estimate H1 or H2."
   },
   "provenance": {
-    "git_head": "7ef891a7c92a30032f890b6f7f4f8bb3775f7a7c",
+    "git_head": "35f795ed2bbd8de1a32c145dcfb6f42113d39e9e",
     "git_dirty": true,
     "git_changed_paths": [
       "README.md",
-      "docs/app.js",
-      "docs/index.html",
-      "results/robustness/r1_estimators.json",
-      "results/robustness/r3_duplicates.json",
-      "results/robustness/r7_conversions.json",
-      "results/robustness/r8_lambda_sweep.json",
-      "results/robustness/r9_policy_simulation.json",
-      "results/robustness/s4_calibration.json",
       "scripts/08_figures.py",
       "src/ceu/readme_report.py",
       "src/ceu/report.py",
-      "src/ceu/robustness_report.py",
-      "tests/test_demo.py"
+      "src/ceu/robustness_report.py"
     ],
     "inputs_verified": {
       "eval_scores_sha256": "01f67263ee0188204712a2511a7dd94a9f6033e5f9a5d99ffabe3e69f39b0586",
