@@ -1,0 +1,339 @@
+{
+  "description": "R6: headline readouts on the evaluation set of an extra split seed. Only the headline models were refit (p_nv, \u00ea, \u00ea\u207b, the DR-learner with its 2-fold cross-fitted nuisances; \u03c4c* is the ratio ITT\u0302*/max(\u00ea, f) with f the 0.1th percentile of \u00ea on this split's validation fold), with the main run's settings and selections. Estimators: HT-design (ht) and DiM (dim); AIPW-p\u0302 not computed. 500 paired Poisson replicates over this split's evaluation users. h1: P4 = \u00ea, P4b = \u00ea\u207b; R10 = R(10%), RQ = R_Q; h2: G(10%) = VPE of \u03c4c* minus VPE of ITT* at an exposure budget of 10% of planned exposures (\u03a3 \u00ea over this evaluation set).",
+  "seed_index": 2,
+  "split": {
+    "salt": 20261401,
+    "validation_salt": 20261402,
+    "rows": {
+      "fit": 7831039,
+      "validation": 1956160,
+      "evaluation": 4192393
+    },
+    "evaluation_controls": 629936,
+    "straddling_groups": 0,
+    "overlap_with_main_evaluation_set": 0.3004277032234335
+  },
+  "models": {
+    "p_nv": {
+      "best_iteration": 574,
+      "validation_auc": 0.5060292940911154
+    },
+    "e": {
+      "best_iteration": 585,
+      "validation_auc": 0.9216064465181766
+    },
+    "e_minus": {
+      "best_iteration": 446,
+      "validation_auc": 0.9144737024316976
+    },
+    "dr_learner": {
+      "best_iteration": 68
+    }
+  },
+  "tau_floor": 0.0005992375415584664,
+  "n_users": 4192393,
+  "replicates": 500,
+  "bootstrap_seed": 20261219,
+  "estimates": {
+    "ht": {
+      "h1": {
+        "P4": {
+          "R10": {
+            "stable": true,
+            "share": {
+              "point": 0.9330872374815428,
+              "ci95": [
+                0.9065573084607894,
+                0.9602539062799036
+              ],
+              "se": 0.013266403462942038
+            },
+            "denominator": {
+              "point": 7.673630149673372,
+              "ci95": [
+                7.297199282988466,
+                7.988533684985999
+              ],
+              "se": 0.1742306057868174
+            },
+            "paired_difference_reach_minus_itt": {
+              "point": -0.5134637918595679,
+              "ci95": [
+                -0.7219832565113946,
+                -0.29747005610073185
+              ],
+              "se": 0.10587664188708744
+            },
+            "reported": "share"
+          },
+          "RQ": {
+            "stable": true,
+            "share": {
+              "point": 1.0010444531763245,
+              "ci95": [
+                0.9728930790725443,
+                1.031409521634562
+              ],
+              "se": 0.015133142649635079
+            },
+            "denominator": {
+              "point": 4.506017536160496,
+              "ci95": [
+                4.276694452544387,
+                4.7149111177628855
+              ],
+              "se": 0.10960391873900457
+            },
+            "paired_difference_reach_minus_itt": {
+              "point": 0.0047063243282163825,
+              "ci95": [
+                -0.1234636005506021,
+                0.13592460633658238
+              ],
+              "se": 0.06765491642973323
+            },
+            "reported": "share"
+          }
+        },
+        "P4b": {
+          "R10": {
+            "stable": true,
+            "share": {
+              "point": 0.8152050936924207,
+              "ci95": [
+                0.7868460017889891,
+                0.8422787287211563
+              ],
+              "se": 0.015153162275601425
+            },
+            "denominator": {
+              "point": 7.673630149673372,
+              "ci95": [
+                7.297199282988466,
+                7.988533684985999
+              ],
+              "se": 0.1742306057868174
+            },
+            "paired_difference_reach_minus_itt": {
+              "point": -1.4180477645479064,
+              "ci95": [
+                -1.6667819156954349,
+                -1.1709463136235467
+              ],
+              "se": 0.13336000475317575
+            },
+            "reported": "share"
+          },
+          "RQ": {
+            "stable": true,
+            "share": {
+              "point": 0.9465309789493419,
+              "ci95": [
+                0.9205350793721215,
+                0.974531670293712
+              ],
+              "se": 0.01356893113161541
+            },
+            "denominator": {
+              "point": 4.506017536160496,
+              "ci95": [
+                4.276694452544387,
+                4.7149111177628855
+              ],
+              "se": 0.10960391873900457
+            },
+            "paired_difference_reach_minus_itt": {
+              "point": -0.24093234649560014,
+              "ci95": [
+                -0.3630300584531236,
+                -0.11205159026528651
+              ],
+              "se": 0.06403425876817581
+            },
+            "reported": "share"
+          }
+        }
+      },
+      "h2": {
+        "g10": {
+          "point": -26.860605116621628,
+          "ci95": [
+            -95.43795168237118,
+            41.20428698767191
+          ],
+          "se": 34.930751220357884
+        },
+        "vpe_itt": {
+          "point": 572.8357977540294,
+          "ci95": [
+            541.8953986585857,
+            601.824957900508
+          ],
+          "se": 15.636619821719725
+        },
+        "vpe_tau": {
+          "point": 545.9751926374078,
+          "ci95": [
+            476.5803282373672,
+            612.5254867319373
+          ],
+          "se": 33.51900945253596
+        }
+      }
+    },
+    "dim": {
+      "h1": {
+        "P4": {
+          "R10": {
+            "stable": true,
+            "share": {
+              "point": 1.005231721754784,
+              "ci95": [
+                0.9641200259247895,
+                1.0511792993106184
+              ],
+              "se": 0.02195027967358406
+            },
+            "denominator": {
+              "point": 5.352656879505469,
+              "ci95": [
+                4.995419394389464,
+                5.653318166262616
+              ],
+              "se": 0.17075506155110307
+            },
+            "paired_difference_reach_minus_itt": {
+              "point": 0.028003611442402487,
+              "ci95": [
+                -0.1953471208173155,
+                0.2638943857411266
+              ],
+              "se": 0.11632814904470042
+            },
+            "reported": "share"
+          },
+          "RQ": {
+            "stable": true,
+            "share": {
+              "point": 0.9984149006302265,
+              "ci95": [
+                0.9661116109962843,
+                1.0321423046105103
+              ],
+              "se": 0.01800947027607419
+            },
+            "denominator": {
+              "point": 3.826978548712961,
+              "ci95": [
+                3.6151999269694137,
+                4.027256441032709
+              ],
+              "se": 0.106838553846821
+            },
+            "paired_difference_reach_minus_itt": {
+              "point": -0.006066141285701487,
+              "ci95": [
+                -0.1302866946958447,
+                0.11966409888645543
+              ],
+              "se": 0.06847787961595522
+            },
+            "reported": "share"
+          }
+        },
+        "P4b": {
+          "R10": {
+            "stable": true,
+            "share": {
+              "point": 1.0095050343765055,
+              "ci95": [
+                0.9648508091767704,
+                1.0603202340320976
+              ],
+              "se": 0.02658349230476295
+            },
+            "denominator": {
+              "point": 5.352656879505469,
+              "ci95": [
+                4.995419394389464,
+                5.653318166262616
+              ],
+              "se": 0.17075506155110307
+            },
+            "paired_difference_reach_minus_itt": {
+              "point": 0.05087718764533822,
+              "ci95": [
+                -0.19649890928728356,
+                0.3042523208296353
+              ],
+              "se": 0.14081325741500836
+            },
+            "reported": "share"
+          },
+          "RQ": {
+            "stable": true,
+            "share": {
+              "point": 0.997822171198382,
+              "ci95": [
+                0.967529556745114,
+                1.0338015609505673
+              ],
+              "se": 0.017260327113654963
+            },
+            "denominator": {
+              "point": 3.826978548712961,
+              "ci95": [
+                3.6151999269694137,
+                4.027256441032709
+              ],
+              "se": 0.106838553846821
+            },
+            "paired_difference_reach_minus_itt": {
+              "point": -0.008334504106561447,
+              "ci95": [
+                -0.12828347863781503,
+                0.12270491502274104
+              ],
+              "se": 0.06578314169214698
+            },
+            "reported": "share"
+          }
+        }
+      },
+      "h2": {
+        "g10": {
+          "point": 180.89168822778112,
+          "ci95": [
+            116.5358516908839,
+            251.3162905933736
+          ],
+          "se": 35.58316048611462
+        },
+        "vpe_itt": {
+          "point": 352.9347967883902,
+          "ci95": [
+            314.492608949044,
+            387.286440297718
+          ],
+          "se": 17.954523581102833
+        },
+        "vpe_tau": {
+          "point": 533.8264850161713,
+          "ci95": [
+            465.74842230497876,
+            599.2184147052172
+          ],
+          "se": 32.84873714304783
+        }
+      }
+    }
+  },
+  "provenance": {
+    "git_head": "46fe50c437908d0c8ed18dee6708d7f722027e26",
+    "git_dirty": true,
+    "git_changed_paths": [
+      "results/robustness/"
+    ],
+    "seconds": 625
+  }
+}

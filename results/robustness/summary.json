@@ -1,0 +1,448 @@
+{
+  "description": "Which conclusions hold under every robustness check. A check holds when every 95% CI sign it reports (share and reach-minus-ITT* difference for H1; G(10%) for H2) equals the primary HT-design sign on the headline split. R2 reports only the share at u = 10% for H1. 'not applicable' marks checks that do not re-estimate that quantity.",
+  "primary": {
+    "h1_P4b_R10": {
+      "share": 1,
+      "paired_difference_reach_minus_itt": -1
+    },
+    "h1_P4_R10": {
+      "share": 1,
+      "paired_difference_reach_minus_itt": -1
+    },
+    "h1_P4b_RQ": {
+      "share": 1,
+      "paired_difference_reach_minus_itt": -1
+    },
+    "h1_P4_RQ": {
+      "share": 1,
+      "paired_difference_reach_minus_itt": 0
+    },
+    "h2_G10": {
+      "g10": 0
+    }
+  },
+  "columns": [
+    "R1 DiM",
+    "R1 AIPW-p\u0302",
+    "R1 HT, p = 0.85",
+    "R1 AIPW, p = 0.85",
+    "R1 post-stratified (f6 x f7)",
+    "R2 HT-design, r = 5",
+    "R2 HT-design, r = 20",
+    "R2(c) corrected HT-design, r = 1, 5, 20",
+    "R2 AIPW-p\u0302, r = 5, 20",
+    "R3 duplicates dropped",
+    "R3 cluster bootstrap",
+    "R5 floors 1% and 5%, DR-Wald",
+    "R6 split seed 1",
+    "R6 split seed 2",
+    "R7 conversions"
+  ],
+  "rows": [
+    {
+      "id": "h1_P4b_R10",
+      "conclusion": "H1: reach \u00ea\u207b vs ITT* at u = 10%",
+      "primary_ht_design": "share CI above 0; reach minus ITT* CI below 0",
+      "cells": {
+        "R1 DiM": {
+          "holds": false,
+          "note": "reach minus ITT* CI includes 0 (primary: below 0)"
+        },
+        "R1 AIPW-p\u0302": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R1 HT, p = 0.85": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R1 AIPW, p = 0.85": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R1 post-stratified (f6 x f7)": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R2 HT-design, r = 5": {
+          "holds": true,
+          "note": "holds (share only)"
+        },
+        "R2 HT-design, r = 20": {
+          "holds": true,
+          "note": "holds (share only)"
+        },
+        "R2(c) corrected HT-design, r = 1, 5, 20": {
+          "holds": true,
+          "note": "holds (share only)"
+        },
+        "R2 AIPW-p\u0302, r = 5, 20": {
+          "holds": null,
+          "note": "not applicable"
+        },
+        "R3 duplicates dropped": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R3 cluster bootstrap": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R5 floors 1% and 5%, DR-Wald": {
+          "holds": null,
+          "note": "not applicable"
+        },
+        "R6 split seed 1": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R6 split seed 2": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R7 conversions": {
+          "holds": true,
+          "note": "holds"
+        }
+      },
+      "checks_applicable": 13,
+      "checks_holding": 12,
+      "holds_everywhere": false
+    },
+    {
+      "id": "h1_P4_R10",
+      "conclusion": "H1: reach \u00ea vs ITT* at u = 10%",
+      "primary_ht_design": "share CI above 0; reach minus ITT* CI below 0",
+      "cells": {
+        "R1 DiM": {
+          "holds": false,
+          "note": "reach minus ITT* CI includes 0 (primary: below 0)"
+        },
+        "R1 AIPW-p\u0302": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R1 HT, p = 0.85": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R1 AIPW, p = 0.85": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R1 post-stratified (f6 x f7)": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R2 HT-design, r = 5": {
+          "holds": true,
+          "note": "holds (share only)"
+        },
+        "R2 HT-design, r = 20": {
+          "holds": true,
+          "note": "holds (share only)"
+        },
+        "R2(c) corrected HT-design, r = 1, 5, 20": {
+          "holds": true,
+          "note": "holds (share only)"
+        },
+        "R2 AIPW-p\u0302, r = 5, 20": {
+          "holds": null,
+          "note": "not applicable"
+        },
+        "R3 duplicates dropped": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R3 cluster bootstrap": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R5 floors 1% and 5%, DR-Wald": {
+          "holds": null,
+          "note": "not applicable"
+        },
+        "R6 split seed 1": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R6 split seed 2": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R7 conversions": {
+          "holds": false,
+          "note": "reach minus ITT* CI includes 0 (primary: below 0)"
+        }
+      },
+      "checks_applicable": 13,
+      "checks_holding": 11,
+      "holds_everywhere": false
+    },
+    {
+      "id": "h1_P4b_RQ",
+      "conclusion": "H1: reach \u00ea\u207b vs ITT*, whole curve (R_Q)",
+      "primary_ht_design": "share CI above 0; reach minus ITT* CI below 0",
+      "cells": {
+        "R1 DiM": {
+          "holds": false,
+          "note": "reach minus ITT* CI includes 0 (primary: below 0)"
+        },
+        "R1 AIPW-p\u0302": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R1 HT, p = 0.85": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R1 AIPW, p = 0.85": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R1 post-stratified (f6 x f7)": {
+          "holds": false,
+          "note": "reach minus ITT* CI includes 0 (primary: below 0)"
+        },
+        "R2 HT-design, r = 5": {
+          "holds": null,
+          "note": "not applicable"
+        },
+        "R2 HT-design, r = 20": {
+          "holds": null,
+          "note": "not applicable"
+        },
+        "R2(c) corrected HT-design, r = 1, 5, 20": {
+          "holds": null,
+          "note": "not applicable"
+        },
+        "R2 AIPW-p\u0302, r = 5, 20": {
+          "holds": null,
+          "note": "not applicable"
+        },
+        "R3 duplicates dropped": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R3 cluster bootstrap": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R5 floors 1% and 5%, DR-Wald": {
+          "holds": null,
+          "note": "not applicable"
+        },
+        "R6 split seed 1": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R6 split seed 2": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R7 conversions": {
+          "holds": false,
+          "note": "reach minus ITT* CI includes 0 (primary: below 0)"
+        }
+      },
+      "checks_applicable": 10,
+      "checks_holding": 7,
+      "holds_everywhere": false
+    },
+    {
+      "id": "h1_P4_RQ",
+      "conclusion": "H1: reach \u00ea vs ITT*, whole curve (R_Q)",
+      "primary_ht_design": "share CI above 0; reach minus ITT* CI includes 0",
+      "cells": {
+        "R1 DiM": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R1 AIPW-p\u0302": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R1 HT, p = 0.85": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R1 AIPW, p = 0.85": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R1 post-stratified (f6 x f7)": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R2 HT-design, r = 5": {
+          "holds": null,
+          "note": "not applicable"
+        },
+        "R2 HT-design, r = 20": {
+          "holds": null,
+          "note": "not applicable"
+        },
+        "R2(c) corrected HT-design, r = 1, 5, 20": {
+          "holds": null,
+          "note": "not applicable"
+        },
+        "R2 AIPW-p\u0302, r = 5, 20": {
+          "holds": null,
+          "note": "not applicable"
+        },
+        "R3 duplicates dropped": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R3 cluster bootstrap": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R5 floors 1% and 5%, DR-Wald": {
+          "holds": null,
+          "note": "not applicable"
+        },
+        "R6 split seed 1": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R6 split seed 2": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R7 conversions": {
+          "holds": false,
+          "note": "reach minus ITT* CI above 0 (primary: includes 0)"
+        }
+      },
+      "checks_applicable": 10,
+      "checks_holding": 9,
+      "holds_everywhere": false
+    },
+    {
+      "id": "h2_G10",
+      "conclusion": "H2: G(10%) = VPE(\u03c4c*) \u2212 VPE(ITT*)",
+      "primary_ht_design": "G(10%) CI includes 0",
+      "cells": {
+        "R1 DiM": {
+          "holds": false,
+          "note": "G(10%) CI above 0 (primary: includes 0)"
+        },
+        "R1 AIPW-p\u0302": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R1 HT, p = 0.85": {
+          "holds": false,
+          "note": "G(10%) CI below 0 (primary: includes 0)"
+        },
+        "R1 AIPW, p = 0.85": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R1 post-stratified (f6 x f7)": {
+          "holds": false,
+          "note": "G(10%) CI above 0 (primary: includes 0)"
+        },
+        "R2 HT-design, r = 5": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R2 HT-design, r = 20": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R2(c) corrected HT-design, r = 1, 5, 20": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R2 AIPW-p\u0302, r = 5, 20": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R3 duplicates dropped": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R3 cluster bootstrap": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R5 floors 1% and 5%, DR-Wald": {
+          "holds": false,
+          "note": "G(10%) CI below 0 (primary: includes 0)"
+        },
+        "R6 split seed 1": {
+          "holds": false,
+          "note": "G(10%) CI below 0 (primary: includes 0)"
+        },
+        "R6 split seed 2": {
+          "holds": true,
+          "note": "holds"
+        },
+        "R7 conversions": {
+          "holds": true,
+          "note": "holds"
+        }
+      },
+      "checks_applicable": 15,
+      "checks_holding": 10,
+      "holds_everywhere": false
+    }
+  ],
+  "info": {
+    "R4": "The reach rows use both reach models (\u00ea from all treated users' exposure labels, \u00ea\u207b from treated non-visitors only); \u00ea\u207b is also the cost model inside R2.",
+    "R8": {
+      "0.01": "P11_l0.03",
+      "0.03": "P11_l0.1",
+      "0.1": "P11_l0.1"
+    },
+    "R8_note": "best ranking at the primary budget by HT-design point estimate, per lambda (results/robustness/r8_lambda_sweep.json); report-only.",
+    "R9_correct_sign_counts": {
+      "ht": {
+        "h1": 20,
+        "h2_r1": 13,
+        "h2_true_r": 18,
+        "cells": 20
+      },
+      "htc": {
+        "h1": 20,
+        "h2_r1": 19,
+        "h2_true_r": 20,
+        "cells": 20
+      },
+      "dim": {
+        "h1": 10,
+        "h2_r1": 16,
+        "h2_true_r": 20,
+        "cells": 20
+      },
+      "adjusted": {
+        "h1": 20,
+        "h2_r1": 19,
+        "h2_true_r": 20,
+        "cells": 20
+      }
+    },
+    "R9_note": "exact expectations on the calibrated release simulation (both calibrations, K in {3, 8}, q in {0.02, 0.05, 0.1, 0.3, 1}); h1: sign of ITT ranking minus reach ranking at u = 10%; h2: sign of G at b = 10% with every non-visitor weighted 1 (r1) or weighted by the true 1/q (true_r).",
+    "R10": "correctness anchor: the replication of Fernandez-Loria et al. (results/replication_fl.json, RESULTS.md S3); it does not re-estimate H1 or H2."
+  },
+  "provenance": {
+    "git_head": "24d8199026c17905040bf2c3bee69a981df02143",
+    "git_dirty": true,
+    "git_changed_paths": [
+      "results/robustness/"
+    ],
+    "inputs_verified": {
+      "eval_scores_sha256": "01f67263ee0188204712a2511a7dd94a9f6033e5f9a5d99ffabe3e69f39b0586",
+      "selection_sha256": "04e4a37028409d6bd373f2bed49317444a9856f4d78c8bb634efa26e1ecd9324",
+      "eval_ids_sha256": "2aa472c83cd51829f80d5ec5b6c394c485cb555ce68e97aebc6eace5a996538e",
+      "split_sha256": "201679a336b577a516a6c0c42cd98b86a2e27eecf7f1e40fcf248dbd5191c93e",
+      "parquet_sha256": "b49838d4abdf2032dfff56c6220f60786f08670857033cf8d1f243be81705a0c",
+      "selection_itt_written_utc": "2026-12-10T02:53:28Z",
+      "selection_tau_written_utc": "2026-12-10T02:54:42Z",
+      "scored_utc": "2026-12-10T03:02:09Z",
+      "order_checked": "selection itt <= selection tau <= scoring (recorded UTC times)"
+    }
+  }
+}
