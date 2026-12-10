@@ -6,6 +6,7 @@ from ceu.config import RESULTS, ROOT
 from ceu.contract import EXPECTED_DERIVED
 from ceu.io import read_json
 from ceu.report import (
+    _offset_words,
     _reps_words,
     _span,
     _version_words,
@@ -99,6 +100,43 @@ def test_simulation_wording_helpers():
     assert _span([-0.8, 0.5]) == "-0.8 to +0.5"
     assert _span([-7.6, -4.2], signed=False) == "4.2 to 7.6"
     assert _span([1.74, 1.71]) == "+1.7"
+
+
+def _dim_cell(q, fitted, exact):
+    return {
+        "q": q,
+        "fitted": {"bias_vs_truth": {"dim": {"bias_pts": fitted}}},
+        "exact_expected_bias_pts": {"dim": exact},
+    }
+
+
+def test_offset_sentence_only_when_the_results_show_two_biases_offsetting():
+    # DiM high with no footprint (q = 1) and lower with subsampling: the offset is stated.
+    cells = [_dim_cell(1.0, 0.6, 0.85), _dim_cell(0.1, -0.2, -0.3), _dim_cell(0.02, 0.1, 0.05)]
+    text = _offset_words(cells)
+    assert "two biases offset" in text and "0.6 points high (exact 0.8)" in text
+    # DiM not biased high with none dropped (the main grid's case): nothing is claimed.
+    assert _offset_words([_dim_cell(1.0, -0.3, 0.0), _dim_cell(0.1, -1.3, -1.5)]) == ""
+    # A subsampled exact bias above the no-footprint one: no offset to explain.
+    assert _offset_words([_dim_cell(1.0, 0.6, 0.85), _dim_cell(0.1, 1.0, 0.9)]) == ""
+
+
+def test_result0_reports_the_second_calibration_beside_the_main_grid():
+    audit = read_json(RESULTS / "audit.json")
+    sim_file = RESULTS / "pipeline_sim.json"
+    if "effects" not in audit or not sim_file.exists():
+        pytest.skip("Result 0 not computed yet")
+    sim = read_json(sim_file)
+    if "unequal_arms" not in sim:
+        pytest.skip("second calibration not run yet")
+    paras = render_result0(audit, sim).split("\n\n")
+    main = next(i for i, p in enumerate(paras) if p.startswith("In a simulation of"))
+    assert paras[main + 1].startswith("A second calibration")
+    file_gap = 100 * audit["effects"]["paired_differences"]["dim_minus_aipw_phat_rel"]["point"]
+    assert f"the file's {file_gap:.1f}" in paras[main + 1]
+    assert "`unequal_arms`" in paras[-1]
+    n_rel = sum(c["reps"] for c in sim["unequal_arms"]["cells"])
+    assert f"of {n_rel} releases" in paras[main + 1]
 
 
 def test_result0_quotes_the_preregistered_reading_and_names_section_9():

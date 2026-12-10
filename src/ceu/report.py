@@ -244,6 +244,18 @@ def sim_per_release(cells: list[dict], key: str, keep) -> list[float]:
     return [f for c in cells if keep(c["q"]) for f in c["fitted"]["F"][key]["per_rep"]]
 
 
+def sim_gap_per_release(cells: list[dict], keep) -> list[float]:
+    """DiM minus AIPW-p̂ (points of relative lift, fitted nuisances), one value per release."""
+    return [
+        g for c in cells if keep(c["q"]) for g in c["fitted"]["dim_minus_aipw_phat_pts"]["per_rep"]
+    ]
+
+
+def sim_slopes_per_release(cells: list[dict], nuisances: str) -> list[float]:
+    """Footprint-test slopes, one per release, with 'fitted' or 'oracle' nuisances."""
+    return [s for c in cells for s in c[nuisances]["footprint_slope_per_rep"]]
+
+
 def section9_check(audit: dict, sim: dict) -> dict:
     """The conditions of the pre-written real-confounding reading (PREREGISTRATION.md, 9).
 
@@ -365,9 +377,9 @@ def _section9_sentence(audit: dict, sim: dict) -> str:
         f"That reading comes from rule A2.4 alone. Section 9 of `PREREGISTRATION.md` gives "
         f"the real-confounding reading only to a near-0% share that the simulation fails to "
         f"reproduce, and it then reports that HT-design and AIPW agree. Neither holds here: "
-        f"the simulation below reproduces a negative r = 1 share (in {how} simulated release "
-        f"that kept at most 30% of non-visitors) while the true share there is {_share(lo)} "
-        f"to {_share(hi)}, and HT-design and AIPW differ by {diff} points"
+        f"the main simulation grid below reproduces a negative r = 1 share (in {how} simulated "
+        f"release that kept at most 30% of non-visitors) while the true share there is "
+        f"{_share(lo)} to {_share(hi)}, and HT-design and AIPW differ by {diff} points"
     )
     r1 = ("ht_lgb_r1_minus_aipw_phat_rel", "ht_logit_r1_minus_aipw_phat_rel")
     if all(k in pd for k in r1):
@@ -428,20 +440,37 @@ def _sim_sentence(cells: list[dict], lead: str) -> str:
     )
 
 
+def _sampled(q: float) -> bool:
+    return q < 1
+
+
+def _file_gap_pts(audit: dict) -> float:
+    return 100 * audit["effects"]["paired_differences"]["dim_minus_aipw_phat_rel"]["point"]
+
+
+def _file_p_nv_auc(audit: dict) -> float:
+    """The file's cross-fitted LightGBM p_nv AUC among non-visitors (the simulation's settings)."""
+    return audit["design_check"]["models"]["lgb"]["auc_among_nonvisitors"]
+
+
 def _imbalance_words(sim_cells: list[dict], audit: dict) -> str:
     """How the main grid's design imbalance compares with the file's."""
     nv = [
         abs(c["qualitative_pattern"]["expected"]["x_test"]["nonvisitors"]["z"]) for c in sim_cells
     ]
-    gap = [c["fitted"]["dim_minus_aipw_phat_pts"]["mean"] for c in sim_cells]
+    auc = [c["fitted_p_nv_auc_mean"] for c in sim_cells if _sampled(c["q"])]
+    gap = sim_gap_per_release(sim_cells, lambda q: True)
     file_nv = audit["balance"]["summary"]["nonvisitors"]["max_abs_z"]
-    file_gap = 100 * audit["effects"]["paired_differences"]["dim_minus_aipw_phat_rel"]["point"]
+    file_auc, file_gap = _file_p_nv_auc(audit), _file_gap_pts(audit)
+    weaker = max(nv) < file_nv and max(auc) < file_auc
     return (
-        f"This grid's design-level imbalance is weaker than the file's: its test feature's "
-        f"expected non-visitor |z| is at most {max(nv):.0f}, while the file's largest "
-        f"non-visitor |z| among its 12 features is {file_nv:.0f}, and its gap between the "
-        f"difference in means and AIPW is at most {max(gap):.1f} points, against "
-        f"{file_gap:.1f} on the file."
+        f"This grid's design-level imbalance is {'weaker than' if weaker else 'not weaker than'} "
+        f"the file's: its test feature's expected non-visitor |z| is at most {max(nv):.0f}, "
+        f"while the file's largest non-visitor |z| among its 12 features is {file_nv:.0f}, and "
+        f"its fitted non-visitor propensity's AUC is at most {max(auc):.4f} when non-visitors "
+        f"were subsampled, against {file_auc:.4f} for the same model on the file. Its gap "
+        f"between the difference in means and AIPW is at most {max(gap):.1f} points in any "
+        f"release, against {file_gap:.1f} on the file."
     )
 
 
@@ -450,41 +479,79 @@ def _share_span(vals: list[float]) -> str:
     return lo if lo == hi else f"{lo} to {hi}"
 
 
+def _below(v: float, ref: float) -> str:
+    return "below" if v < ref else "not below"
+
+
+def _offset_words(cells: list[dict]) -> str:
+    """Why the difference in means can sit near the truth: design imbalance against footprint.
+
+    Printed only when the results show it: with no non-visitor dropped (no footprint) the
+    difference in means is biased high, both fitted and exact, and every exact bias with
+    subsampling is lower than that.
+    """
+    full = lambda q: q == 1  # noqa: E731
+    hi, hi_x = sim_bias(cells, "dim", full), sim_exact(cells, "dim", full)
+    sub_x = sim_exact(cells, "dim", _sampled)
+    if not (hi and min(hi) > 0 and min(hi_x) > 0 and max(sub_x) < min(hi_x)):
+        return ""
+    return (
+        f" The difference in means sits nearer the truth than in the main grid because two "
+        f"biases offset: with none dropped, where there is no footprint, the design imbalance "
+        f"alone puts it {_span(hi, False)} points high (exact {_span(hi_x, False)}), and "
+        f"subsampling pulls it down."
+    )
+
+
 def _second_calibration_sentence(sim: dict, audit: dict) -> str:
+    """The second calibration (``unequal_arms``): its fit to the file, biases and shares."""
     sc = sim["unequal_arms"]
     cells = [c for c in sc["cells"] if "fitted" in c]
     z_t = sc["design"]["z_target_x_test_nonvisitors"]["value"]
     z_all = [c["qualitative_pattern"]["expected"]["x_test"]["all_rows"]["z"] for c in cells]
+    auc = [c["fitted_p_nv_auc_mean"] for c in cells if _sampled(c["q"])]
     low = lambda q: q <= 0.3  # noqa: E731
     full = lambda q: q == 1  # noqa: E731
     f_r1, f_true = sim_per_release(cells, "ht_lgb_r1", low), sim_per_release(cells, "true", low)
     f_r1_full = sim_per_release(cells, "ht_lgb_r1", full)
     f_true_full = sim_per_release(cells, "true", full)
     neg = sum(f < 0 for f in f_r1)
-    gap = [c["fitted"]["dim_minus_aipw_phat_pts"]["mean"] for c in cells if c["q"] < 1]
-    gap_full = [c["fitted"]["dim_minus_aipw_phat_pts"]["mean"] for c in cells if c["q"] == 1]
+    gap, gap_full = sim_gap_per_release(cells, _sampled), sim_gap_per_release(cells, full)
+    slope_fit = sim_slopes_per_release(cells, "fitted")
+    slope_true = sim_slopes_per_release(cells, "oracle")
+    file_gap, file_slope = _file_gap_pts(audit), audit["footprint"]["slope"]
     n_rel = sum(c["reps"] for c in cells)
     rate = lambda m: sum(c["fitted"]["balance_pass_rate"][m] * c["reps"] for c in cells)  # noqa: E731
     const_fail, lgb_pass = n_rel - round(rate("const")), round(rate("lgb"))
-    file_gap = 100 * audit["effects"]["paired_differences"]["dim_minus_aipw_phat_rel"]["point"]
     lead = (
-        f"A second calibration makes the design-level imbalance as strong as the file's: "
-        f"tests enter at arm ratios that rise with their visit rates, and only the pooled "
-        f"release is re-balanced to 85% treated, with the spread set so the test feature's "
-        f"expected non-visitor z is {z_t:.0f} (all rows: {min(z_all):.0f} to {max(z_all):.0f}). "
-        f"There ({_reps_words(cells)}),"
+        f"A second calibration gives one feature a design-level imbalance as strong as the "
+        f"file's strongest: tests enter at arm ratios that rise with their visit rates, and "
+        f"only the pooled release is re-balanced to 85% treated, with the spread set so that "
+        f"the test feature's expected non-visitor z is {z_t:.0f} (all rows: {min(z_all):.0f} "
+        f"to {max(z_all):.0f}). Its fitted non-visitor propensity has an AUC of "
+        f"{_span_auc(auc)} when non-visitors were subsampled, against {_file_p_nv_auc(audit):.4f} "
+        f"for the same model on the file. There ({_reps_words(cells)}),"
     )
     return (
         _sim_sentence(cells, lead)
-        + f" The gap between the difference in means and AIPW was {_span(gap, False)} points "
-        f"with non-visitors subsampled (file: {file_gap:.1f}). The r = 1 share was negative in "
-        f"{neg} of {len(f_r1)} releases that kept at most 30% (true share "
-        f"{_share_span(f_true)}), and {_share_span(f_r1_full)} with none dropped, where there "
-        f"is no footprint and the gap is only {_span(gap_full, False)} points (true share "
-        f"{_share_span(f_true_full)}). The balance check rejected the constant propensity in "
-        f"{const_fail} of {n_rel} releases and passed the "
-        f"fitted LightGBM propensity in {lgb_pass} of {n_rel}."
+        + _offset_words(cells)
+        + f" Its gap between the difference in means and AIPW was {_span(gap, False)} points "
+        f"per release with non-visitors subsampled, {_below(max(gap), file_gap)} the file's "
+        f"{file_gap:.1f}, and its footprint slope was at most {max(slope_fit):.2f} with fitted "
+        f"models and {max(slope_true):.2f} with the true ones, "
+        f"{_below(max(slope_fit + slope_true), file_slope)} the file's {file_slope:.2f}. The "
+        f"r = 1 share was {_share_span(f_r1)} in the {len(f_r1)} releases that kept at most "
+        f"30% (negative in {neg}), while the true share was {_share_span(f_true)}; with none "
+        f"dropped the gap is only {_span(gap_full, False)} points and the share carries no "
+        f"information (r = 1: {_share_span(f_r1_full)}; true: {_share_span(f_true_full)}). "
+        f"The balance check rejected the constant propensity in {const_fail} of {n_rel} "
+        f"releases and passed the fitted LightGBM propensity in {lgb_pass} of {n_rel}."
     )
+
+
+def _span_auc(vals: list[float]) -> str:
+    lo, hi = f"{min(vals):.4f}", f"{max(vals):.4f}"
+    return lo if lo == hi else f"{lo} to {hi}"
 
 
 def render_result0(audit: dict, sim: dict) -> str:
@@ -514,10 +581,10 @@ def render_result0(audit: dict, sim: dict) -> str:
     if "unequal_arms" in sim:
         paras.append(_second_calibration_sentence(sim, audit))
     paras.append(
-        "Source: `results/audit.json` → `effects`, `design_check`, `balance`; "
+        "Source: `results/audit.json` → `effects`, `design_check`, `balance`, `footprint`; "
         "`results/pipeline_sim.json` → `cells`"
         + (", `unequal_arms`" if "unequal_arms" in sim else "")
         + ". Simulated biases are means over each cell's releases with fitted nuisances unless "
-        "marked exact; simulated shares are per release."
+        "marked exact; simulated shares, gaps and slopes are per release."
     )
     return "\n\n".join(p for p in paras if p)
