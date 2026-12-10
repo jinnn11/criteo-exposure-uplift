@@ -13,6 +13,7 @@ R10 is S3 (results/replication_fl.json). Parts (``--part``):
   (deciles) with the first 500 replicates of the headline draw. ``cluster``: R3's cluster
   bootstrap (one Poisson weight per feature-vector group). ``dedup``: R3's population
   without any duplicated feature vector, with the headline draw's weights on its rows.
+  ``demo``: HT-design sums at the demo's 200 budgets (scripts/09_export_demo.py).
 - ``aggregate``: results/robustness/r1_estimators.json, r3_duplicates.json,
   r7_conversions.json, r8_lambda_sweep.json, s4_calibration.json.
 - ``r9``: results/robustness/r9_policy_simulation.json (exact expected cell counts).
@@ -194,7 +195,7 @@ def full_columns(n_strata: int) -> tuple[list[str], list[str]]:
 
 def policy_ids(cfg) -> dict:
     sel = read_json(RESULTS / "selection.json")
-    lams = [L.lambda_key(x) for x in cfg["lambda_grid"]]
+    lams = [f"P11_{L.lambda_key(x)}" for x in cfg["lambda_grid"]]
     return {"itt": sel["itt"]["selected"], "tau": sel["tau"]["selected"], "mixed": lams}
 
 
@@ -227,6 +228,8 @@ def build_pass(cfg, which: str):
             "share_of_nonvisitors_kept": float(keep[y == 0].mean()),
             "share_of_exposed_kept": float(keep[d["exposure"] == 1].mean()),
         }
+    if which == "demo":
+        return build_demo(cfg, sc, d, pid, seed, chunk, facts)
     sub = {k: v[keep] for k, v in sc.items()}
     dd = {k: v[keep] for k, v in d.items()}
     nn = {k: v[keep] for k, v in nuis.items()}
@@ -293,6 +296,62 @@ def build_pass(cfg, which: str):
     return cols, plans, weights, facts
 
 
+# The demo's curves (scripts/09_export_demo.py): 200 budgets, 0.25% to 50% in steps of 0.25%,
+# for the non-visitor weights r of the demo's selector, three pricing modes.
+DEMO_GRID = np.round(np.arange(1, 201) * 0.0025, 6)  # 0.25%, 0.5%, ..., 50%
+DEMO_R = (1, 5, 20)
+DEMO_COLS = ["hy", "hd_v", "hd_n", "cnt", "vis"]
+DEMO_POLICIES = ["P0", "P1", "P3", "P4", "P4b"]
+
+
+def frac_cuts(cum: np.ndarray, fracs) -> np.ndarray:
+    """Shortest prefixes whose running total reaches each fraction of the total."""
+    k = np.searchsorted(cum, np.asarray(fracs) * cum[-1], side="left") + 1
+    return np.minimum(k, cum.size)
+
+
+def build_demo(cfg, sc, d, pid, seed, chunk, facts):
+    """HT-design sums along each policy's order at the demo's budgets. Modes: 'u' (user
+    budget: share of users, non-visitors weighted r), 'b' (exposure budget: planned with ê
+    at r = 1 and with the R2 cost model e_r otherwise, as in the H2 rule) and 'm{λ}'
+    (mixed cost: λ per user plus planned exposures)."""
+    clip = tuple(cfg["propensity_clip"])
+    t, y, ex = d["treatment"], d["visit"], d["exposure"]
+    cols = E.build_columns(t, y, ex, sc["p_nv"], sc["p_nv"], sc["mu0"], sc["mu1"], [], clip)
+    n = cols.n
+    itt, tau = pid["itt"], pid["tau"]
+    lams = [float(x) for x in cfg["lambda_grid"]]
+    plans = {}
+    for p in [*DEMO_POLICIES, itt, tau, *pid["mixed"]]:
+        order = policy_order(sc[L.POLICY_COLUMNS[p]], sc["tie_key"])
+        groups = {}
+        for r in DEMO_R:
+            rho = np.where(y[order] == 1, 1.0, float(r))
+            plan_e = sc["e"] if r == 1 else E.cost_model(sc["mu1"], sc["a_hat"], sc["e_minus"], r)
+            pe = plan_e[order]
+            if p in (*DEMO_POLICIES, itt, tau):
+                groups[f"u_r{r}"] = frac_cuts(np.cumsum(rho), DEMO_GRID)
+                groups[f"b_r{r}"] = frac_cuts(np.cumsum(rho * pe), DEMO_GRID)
+            for lam in lams:
+                if p in ("P0", itt, tau, f"P11_{L.lambda_key(lam)}"):
+                    groups[f"m{lam:g}_r{r}"] = frac_cuts(np.cumsum(rho * (lam + pe)), DEMO_GRID)
+        plans[p] = E.make_plan(p, order, groups, {g: DEMO_COLS for g in groups}, cols)
+    facts["n_users"] = n
+    facts["grid"] = DEMO_GRID.tolist()
+    facts["r"] = list(DEMO_R)
+    facts["lambdas"] = lams
+    facts["cuts"] = {
+        p: {g: pl.cuts[pos].tolist() for g, pos in pl.groups.items()} for p, pl in plans.items()
+    }
+    facts["group_cols"] = {p: pl.group_cols for p, pl in plans.items()}
+    n_full = n
+
+    def weights(c):
+        return E.poisson_chunk(n_full, chunk, seed, c)
+
+    return cols, plans, weights, facts
+
+
 SUMS_CODE = [
     eval_f64,
     strata_f6_f7,
@@ -304,7 +363,10 @@ SUMS_CODE = [
     RB.add_extra_columns,
     RB.ps_names,
     RB.cluster_poisson_chunk,
+    frac_cuts,
+    build_demo,
     E.build_columns,
+    E.cost_model,
     E.aipw_terms,
     E.make_plan,
     E.prefix_sums,
@@ -318,7 +380,8 @@ SUMS_CODE = [
 
 
 def fingerprint(cfg, which: str) -> dict:
-    src = "".join(inspect.getsource(f) for f in SUMS_CODE) + json.dumps([LIGHT, U_LIGHT])
+    src = "".join(inspect.getsource(f) for f in SUMS_CODE)
+    src += json.dumps([LIGHT, U_LIGHT, DEMO_GRID.tolist(), DEMO_R, DEMO_COLS, DEMO_POLICIES])
     return {
         "pass": which,
         "eval_scores_sha256": read_json(RESULTS / "manifest.json")["evaluation_scores"]["sha256"],
@@ -758,7 +821,7 @@ def main() -> int:
     ap.add_argument(
         "--part", required=True, choices=["nuisances", "sums", "aggregate", "r9", "summary"]
     )
-    ap.add_argument("--pass", dest="which", choices=["full", "cluster", "dedup"])
+    ap.add_argument("--pass", dest="which", choices=["full", "cluster", "dedup", "demo"])
     args = ap.parse_args()
     cfg = load_config()
     set_thread_caps(cfg["threads"])
