@@ -203,13 +203,13 @@
       "written_utc": "2026-12-09T23:36:33Z"
     },
     "design_check": {
-      "written_utc": "2026-12-09T23:39:43Z"
+      "written_utc": "2026-12-10T04:16:07Z"
     },
     "prognostic_balance": {
       "written_utc": "2026-12-09T23:39:44Z"
     },
     "effects": {
-      "written_utc": "2026-12-09T23:39:59Z"
+      "written_utc": "2026-12-10T04:16:22Z"
     },
     "footprint": {
       "written_utc": "2026-12-09T23:40:01Z"
@@ -2205,6 +2205,7 @@
   },
   "design_check": {
     "rule": "passes if every weighted |z| < 5 among non-visitors (12 features on exact float64 values and the out-of-fold prognostic score); weights 1/p (treated), 1/(1-p) (control), p clipped to the propensity clip; z uses the linearized SE with weights fixed",
+    "report_only": "calibration_slope_nonvisitors, weighted_c2st and weighted_c2st_nested describe the models and play no part in the rule. weighted_c2st weights every row with the cross-fitted p_nv, so the weights of fold k's training rows come from models that saw fold k; weighted_c2st_nested takes them from p_nv refit without fold k",
     "c2st_nonvisitors_auc": 0.5064941702166892,
     "models": {
       "lgb": {
@@ -2278,6 +2279,13 @@
             "share_treated": 0.8575189076071781
           }
         ],
+        "calibration_slope_nonvisitors": {
+          "logistic_slope": 0.9993360698328828,
+          "logistic_slope_se": 0.017176871978742583,
+          "logistic_intercept": 0.0007217639417162619,
+          "binned_slope": 0.7552232051311901,
+          "bins": 10
+        },
         "weighted_balance": {
           "f0": {
             "mean_treated": 19.78033000134661,
@@ -2376,7 +2384,24 @@
             153
           ],
           "share_of_unweighted_excess_auc_removed": 1.2395328003410204,
-          "seconds": 58.60529279708862
+          "seconds": 1.4183268547058105
+        },
+        "weighted_c2st_nested": {
+          "auc": 0.5010003196041962,
+          "se_delong_weighted": 0.00022005921671154483,
+          "ci95": [
+            0.5005690114615734,
+            0.501431627746819
+          ],
+          "best_iterations": [
+            107,
+            112,
+            141,
+            180,
+            95
+          ],
+          "share_of_unweighted_excess_auc_removed": 0.8459665252343515,
+          "seconds": 666.1938416957855
         }
       },
       "logit": {
@@ -2450,6 +2475,13 @@
             "share_treated": 0.857154329071744
           }
         ],
+        "calibration_slope_nonvisitors": {
+          "logistic_slope": 0.9718042178937023,
+          "logistic_slope_se": 0.024172209214742172,
+          "logistic_intercept": 0.04859481013948049,
+          "binned_slope": 0.8727478957056949,
+          "bins": 10
+        },
         "weighted_balance": {
           "f0": {
             "mean_treated": 19.78011899296329,
@@ -2548,7 +2580,24 @@
             131
           ],
           "share_of_unweighted_excess_auc_removed": 0.4080290465462234,
-          "seconds": 73.65787315368652
+          "seconds": 1.4975488185882568
+        },
+        "weighted_c2st_nested": {
+          "auc": 0.5044304239840782,
+          "se_delong_weighted": 0.00022194168129962866,
+          "ci95": [
+            0.5039954262786315,
+            0.504865421689525
+          ],
+          "best_iterations": [
+            123,
+            91,
+            103,
+            167,
+            90
+          ],
+          "share_of_unweighted_excess_auc_removed": 0.3177844380037036,
+          "seconds": 224.64868879318237
         }
       },
       "sens": {
@@ -2622,6 +2671,13 @@
             "share_treated": 0.8577956620002056
           }
         ],
+        "calibration_slope_nonvisitors": {
+          "logistic_slope": 1.0733832628314661,
+          "logistic_slope_se": 0.017466204174828127,
+          "logistic_intercept": -0.1268778716348747,
+          "binned_slope": 0.9698360889834523,
+          "bins": 10
+        },
         "weighted_balance": {
           "f0": {
             "mean_treated": 19.780371313197776,
@@ -2720,7 +2776,24 @@
             49
           ],
           "share_of_unweighted_excess_auc_removed": 1.180693080401897,
-          "seconds": 36.978025913238525
+          "seconds": 1.343484878540039
+        },
+        "weighted_c2st_nested": {
+          "auc": 0.5006438607743848,
+          "se_delong_weighted": 0.00022099079287721826,
+          "ci95": [
+            0.5002107267760141,
+            0.5010769947727556
+          ],
+          "best_iterations": [
+            10,
+            14,
+            9,
+            19,
+            18
+          ],
+          "share_of_unweighted_excess_auc_removed": 0.9008555746305833,
+          "seconds": 132.14066314697266
         }
       },
       "const": {
@@ -3362,6 +3435,76 @@
         "ci95": [
           0.0027177492741164225,
           0.0030425654282353583
+        ]
+      },
+      "ht_lgb_r1_minus_aipw_phat_rel": {
+        "point": -0.015461752097705617,
+        "ci95": [
+          -0.020606980993399613,
+          -0.010215756351452696
+        ]
+      },
+      "ht_lgb_r1_minus_aipw_phat_itt": {
+        "point": -0.0005414932224737656,
+        "ci95": [
+          -0.0007262557100857302,
+          -0.00035451443568849516
+        ]
+      },
+      "ht_logit_minus_aipw_phat_rel": {
+        "point": 0.08759499332656429,
+        "ci95": [
+          0.08217225666463115,
+          0.09314344348564212
+        ]
+      },
+      "ht_logit_minus_aipw_phat_itt": {
+        "point": 0.002904372287961178,
+        "ci95": [
+          0.002736237188870413,
+          0.003072853900877048
+        ]
+      },
+      "ht_logit_r1_minus_aipw_phat_rel": {
+        "point": -0.021333868431161473,
+        "ci95": [
+          -0.02656700129642148,
+          -0.01614089353057795
+        ]
+      },
+      "ht_logit_r1_minus_aipw_phat_itt": {
+        "point": -0.0007483235153372056,
+        "ci95": [
+          -0.000938279302716187,
+          -0.0005614081210558729
+        ]
+      },
+      "ht_lgb_minus_ht_logit_rel": {
+        "point": 0.005189796325017371,
+        "ci95": [
+          0.0046475518548577625,
+          0.005727905564475238
+        ]
+      },
+      "ht_lgb_minus_ht_logit_itt": {
+        "point": 0.00015408017455625228,
+        "ci95": [
+          0.00013816917163302425,
+          0.00017007458442452102
+        ]
+      },
+      "ht_logit_minus_dim_rel": {
+        "point": 0.0013639354434622497,
+        "ci95": [
+          -0.0005145443404658719,
+          0.0033320924086392193
+        ]
+      },
+      "ht_logit_minus_dim_itt": {
+        "point": 2.5967702327857334e-05,
+        "ci95": [
+          -3.238989600978254e-05,
+          8.73038096785164e-05
         ]
       }
     },
