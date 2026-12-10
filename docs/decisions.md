@@ -472,3 +472,35 @@ A review of the Step 4 draft raised eleven issues: two important (the H1 robustn
 ### Claims checked against the numbers
 
 - README.md, RESULTS.md, DATA.md, the figure captions and the demo text were read against the results files. Fixes: the non-visitor reading of Criteo's negative sampling is called an assumption in the Figure 1 caption, the caveats and the HT-design rationale (the cause of the design-level imbalance cannot be identified from the file); the model list names the logistic regression that cross-checks the design propensity instead of saying LightGBM throughout; the simulation sentence names AIPW-p̂, the estimator it checks; R9's AIPW is the version with the true nuisances; R10 gives the count of compared values and the largest difference beside the planned band; the H2 text gives the reach of ITT*'s set; the coverage sentence says when both suites cover the same lines. The demo's replicate count (500) and Chart.js version match their sources.
+
+## Review fixes after Step 6
+
+### Demo: a choice of estimator and an estimator-sensitive flag
+
+- The page's default view (per-exposure pricing, a 10% budget, r = 1, HT-design) recommends the response ranking, the policy whose value depends most on the estimator. The planner now also offers DiM, AIPW-p̂ and HT-design R2(c). Their sums come from the same demo pass as HT-design's (the same 500 replicates, sets and cut points; AIPW-p̂ with the evaluation nuisances re-calibrated to r), and `scripts/09_export_demo.py` computes each estimator with the evaluation's formulas, which a test checks against `ceu.evaluation` on random prefix sums at r = 1, 5 and 20.
+- A recommendation is marked estimator-sensitive when, under another estimator, its 95% upper bound on incremental visits per 1,000 users lies below another ranking's point estimate at the chosen budget; the page names the estimator and the ranking. Visits are compared rather than net value because every ranking spends the same planned budget and the export has no joint interval for value minus cost.
+- The page's note and a generated README sentence say that at r = 1 the baseline and response rankings read several times higher under HT-design than under the other three estimators. A test checks the note on the exported curves (at least 2.5 times at the 10% exposure budget) and checks that the default recommendation carries the flag when it is one of those rankings.
+- `docs/data/curves.json` grows from 0.98 MB to 3.63 MB with four estimators. The Step 5 plan of at most 2 MB gives way to the repository's 5 MB limit for a tracked file, which the test now checks.
+- Tests: Node against Python for the table and the flag in four settings (each estimator once); the curves at the 10% exposure budget equal `results/bootstrap_ci.json` (r = 1, sets planned with ê) and `results/r2.json` (r = 5 and 20, sets planned with e_r) for every policy and estimator the two share.
+- The page gained an empty favicon link, so browsers stop requesting a missing file. The λ drop-down is recorded under Step 5.
+
+### R2(c) and the visitor-averaged factor (R1, set composition)
+
+- The set-level factor (1 − v1)/(1 − v0) explains why plain HT-design stands apart from DiM on ITT*'s set, but not R2(c), which also lowers τc*'s value although τc*'s set-level factor is about 1. `ceu.robustness.set_composition_stats` now also reports the per-user factor (1 − μ̂0)/(1 − μ̂1) averaged over a set's treated visitors, control visitors and non-visitors, and plain and R2(c) HT-design's ITT on the set. RESULTS.md (R1) and the README's H2 paragraph are now worded from them: averaged over visitors the factor exceeds 1 on every set, so R2(c)'s drop on τc*'s set is not specific to that set. This is post hoc and report-only; no reading changed.
+- The new keys come from a re-run of `make robust` from committed code (a0347a3). Every other value in `results/robustness/` is unchanged; only run times and commit fields differ.
+
+### README, RESULTS.md, DATA.md and figures
+
+- The headline sentence gives the H1 share under DiM beside the pre-registered quote. The H2 paragraph quotes G(10%) on both R6 split seeds beside the main split and says that the bootstrap intervals hold the split and the fitted models fixed. The prior-work table and `docs/prior_work.md` cite Johnson, Lewis & Nubbemeyer (2017) and Gordon et al. (2019) as context for S1.
+- R5: RESULTS.md says why the three floors of the ratio give identical rows (they select identical sets at every exposure budget, from `results/validation.json` → `diagnostics`), and the robustness summary has separate columns for the floors and for DR-Wald, so the uninformative floor check no longer hides inside the DR-Wald one. The summary part re-ran from committed code (35f795e); its other cells are unchanged, and the H2 row now counts 11 of 16 checks holding instead of 10 of 15 (the floors hold by construction).
+- Footprint shares are written with one decimal in DATA.md, RESULTS.md, the README and the figure notes (for example 106.3% [104.1, 108.5] with plain HT-design and −18.8% [−26.6, −11.7] at r = 1).
+- Figure labels: p̂ in the AIPW label, ≤ in the simulation note, the propensity version in words instead of its key, and ITT* in the per-exposure panel title.
+
+### Fresh-clone comparison
+
+- `scripts/compare_fresh_run.py` now compares the clone's results with the files as committed at the clone's commit (`--against` picks another commit) and includes `docs/data/curves.json`, so results changed here after the clone was made are not counted as differences.
+
+### Not changed
+
+- Figure 1's text is small once the README scales the figure to the page width. A fix needs a new layout (about 7.5 inches wide, fonts of at least 10 points, the notes moved into the caption) and a check of every panel by eye, so it is left for a later step.
+- PREREGISTRATION.md: no rule changed, so it was not amended.
