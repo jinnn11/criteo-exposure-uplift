@@ -461,6 +461,120 @@ def render_figures() -> str:
     return "\n".join(lines)
 
 
+# What each status of a compared results file means (scripts/compare_fresh_run.py).
+REPRO_STATUS_WORDS = {
+    "identical": "identical",
+    "runtime fields only": "differing only in runtime fields",
+    "runtime fields and file hashes only": "differing only in runtime fields and in the "
+    "SHA-256 they record of a file whose own differences are runtime fields only",
+    "differs": "differing in some other value",
+    "missing in clone": "missing in the clone",
+    "missing in repository": "missing in this repository",
+}
+REPRO_OK = {"identical", "runtime fields only", "runtime fields and file hashes only"}
+
+
+def _plural(n: int, word: str) -> str:
+    return f"{n} {word}" + ("" if n == 1 else "s")
+
+
+def _reproduction_record(rep: dict) -> list[str]:
+    rt = rep["runtime"]
+    hw = rt["hardware"]
+    commit = (rep["clone_head"] or "")[:7]
+    out = [
+        f"A fresh clone (commit `{commit}`) ran every target of "
+        f"`make all` in order from an empty `data/` directory "
+        + ("and finished" if rt["completed"] else "and did not finish")
+        + f": {rt['total_seconds']:,.1f} s, or {rt['total_seconds'] / 60:,.0f} min "
+        f"({rt['total_seconds'] / 3600:.1f} hours), on an {hw['cpu']} ({hw['logical_cpus']} "
+        f"cores: {hw['performance_cores']} performance, {hw['efficiency_cores']} efficiency; "
+        f"{hw['memory_gb']:.0f} GB; {hw['os']}), capped at {hw['thread_cap']} threads. Another "
+        "long job shared the laptop during the run, so the times include contention; the "
+        "table gives the one-minute load average when each target started and ended.",
+        "",
+        "| Target | Seconds | Minutes | Load average, start → end | Size of `data/` after it (GB) |",
+        "|---|---|---|---|---|",
+    ]
+    for r in rt["per_target"]:
+        load = (
+            f"{r['load_average_start'][0]:.1f} → {r['load_average_end'][0]:.1f}"
+            if "load_average_start" in r and "load_average_end" in r
+            else ""
+        )
+        out.append(
+            f"| `{r['target']}` | {r['seconds']:,.1f} | {r['seconds'] / 60:,.1f} | {load} | "
+            f"{r['data_gb_after']:.1f} |"
+        )
+    js = rep["json_summary"]
+    parts = [f"{js[k]} {REPRO_STATUS_WORDS.get(k, k)}" for k in REPRO_STATUS_WORDS if k in js] + [
+        f"{v} {k}" for k, v in js.items() if k != "files_compared" and k not in REPRO_STATUS_WORDS
+    ]
+    clean = set(js) - {"files_compared"} <= REPRO_OK
+    hashed = rep.get("hashed_files", [])
+    out += [
+        "",
+        f"Its {js['files_compared']} `results/*.json` files, compared value by value with this "
+        f"repository's as committed at `{commit}`: " + ", ".join(parts) + ". Runtime fields are "
+        "times, durations, commit hashes and run logs"
+        + (
+            "; the recorded hashes that differ are those of "
+            + ", ".join(f"`{h}`" for h in hashed)
+            + ", and each was checked against that file in both trees"
+            if hashed
+            else ""
+        )
+        + ". "
+        + (
+            "No value differs outside them."
+            if clean
+            else "Every other difference is listed in `results/reproduction.json` → "
+            "`json_files` and explained in `docs/decisions.md` (the fresh-clone comparison)."
+        ),
+        "",
+    ]
+    reports = []
+    for k, v in rep["text_files"].items():
+        if v["identical"]:
+            reports.append(f"{k} identical")
+            continue
+        lines = v["lines_differing"]
+        nums = (
+            "the same numbers apart from recorded times and hashes"
+            if v.get("lines_with_other_numbers_differing", 1) == 0
+            else "other numbers differing too"
+        )
+        where = ", ".join(str(d["line"]) for d in lines[:5]) + (", ..." if len(lines) > 5 else "")
+        reports.append(
+            f"{k} differs in {_plural(len(lines), 'line')} "
+            f"({'line' if len(lines) == 1 else 'lines'} {where}; {nums})"
+        )
+    out.append(
+        "Its regenerated reports against the versions committed at the clone's commit: "
+        + "; ".join(reports)
+        + "."
+    )
+    later = rep.get("changed_after_clone", {}).get("files")
+    if later is not None:
+        values = [n for n, s in later.items() if s != "runtime fields only"]
+        timing = [n for n, s in later.items() if s == "runtime fields only"]
+        out += [
+            "",
+            f"Committed here after `{commit}`: "
+            + (
+                f"{_plural(len(values), 'results file')} changed in value ("
+                + ", ".join(f"`{n}`" for n in values)
+                + ")"
+                if values
+                else "no results file changed in value"
+            )
+            + (f" and {len(timing)} in runtime fields only" if timing else "")
+            + ". These were re-run from committed code in this repository, not on the clone "
+            "(commits in `docs/decisions.md`).",
+        ]
+    return out
+
+
 def render_reproduction(res: dict) -> str:
     out = []
     rep = res.get("reproduction.json")
@@ -470,48 +584,7 @@ def render_reproduction(res: dict) -> str:
             "(`results/reproduction.json`)."
         )
     else:
-        rt = rep["runtime"]
-        hw = rt["hardware"]
-        out += [
-            f"A fresh clone (commit `{(rep['clone_head'] or '')[:7]}`) ran every target of "
-            f"`make all` in order from an empty `data/` directory "
-            + ("and finished" if rt["completed"] else "and did not finish")
-            + f": {rt['total_seconds'] / 3600:.1f} hours ({rt['total_seconds'] / 60:,.0f} min) "
-            f"on an {hw['cpu']} ({hw['logical_cpus']} cores: {hw['performance_cores']} "
-            f"performance, {hw['efficiency_cores']} efficiency; {hw['memory_gb']:.0f} GB; "
-            f"{hw['os']}), capped at {hw['thread_cap']} threads, with other work on the same "
-            "machine.",
-            "",
-            "| Target | Minutes | Size of `data/` after it (GB) |",
-            "|---|---|---|",
-        ]
-        for r in rt["per_target"]:
-            out.append(f"| `{r['target']}` | {r['seconds'] / 60:,.1f} | {r['data_gb_after']:.1f} |")
-        js = rep["json_summary"]
-        parts = [f"{v} {k}" for k, v in js.items() if k != "files_compared"]
-        clean = set(js) <= {"files_compared", "identical", "runtime fields only"}
-        out += [
-            "",
-            f"Its results/*.json, compared value by value with this repository's: "
-            f"{js['files_compared']} files, " + ", ".join(parts) + ". Runtime fields are times, "
-            "durations, commit hashes and run logs. "
-            + (
-                "No value differs outside them."
-                if clean
-                else "Every other difference is listed in `results/reproduction.json` → "
-                "`json_files` and explained in `docs/decisions.md` (Day 6)."
-            ),
-            "",
-        ]
-        txt = rep["text_files"]
-        out.append(
-            "Its regenerated reports against the versions committed at the clone's commit: "
-            + "; ".join(
-                f"{k} {'identical' if v['identical'] else str(len(v['lines_differing'])) + ' lines differ'}"
-                for k, v in txt.items()
-            )
-            + "."
-        )
+        out += _reproduction_record(rep)
     cov = res.get("test_coverage.json")
     if cov is not None and {"all", "fast"} <= set(cov.get("runs", {})):
         full, fast = cov["runs"]["all"], cov["runs"]["fast"]

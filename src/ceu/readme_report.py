@@ -45,6 +45,7 @@ FORMATS: dict[str, Callable[[float], str]] = {
     "millions0": lambda v: f"{v / 1e6:.0f}",
     "minutes": lambda v: f"{v / 60:,.0f}",
     "hours1": lambda v: f"{v / 3600:.1f}",
+    "sec1": lambda v: f"{v:,.1f}",
 }
 OPS: dict[str, Callable[[list], float]] = {
     "value": lambda vals: vals[0],
@@ -707,6 +708,135 @@ STATUS_WORDS = {
     "missing in clone": "are missing in the clone",
     "missing in repository": "are missing in this repository",
 }
+# Statuses of a compared results file that mean "reproduced": identical, or differing only in
+# runtime fields, or only in those and in the recorded SHA-256 of a file that itself differs
+# only in runtime fields (scripts/compare_fresh_run.py).
+OK_STATUSES = ("identical", "runtime fields only", "runtime fields and file hashes only")
+
+
+def _key(name: str) -> str:
+    """A file name as one step of a results key (``/`` written ``~1``, as in JSON Pointer)."""
+    return name.replace("~", "~0").replace("/", "~1")
+
+
+def _names(names: list[str]) -> str:
+    """``a``, ``a and b`` or ``a, b and c``, each name in a code span unless it is a report."""
+    shown = [n if n.endswith(".md") and "/" not in n else f"`{n}`" for n in names]
+    return shown[0] if len(shown) == 1 else ", ".join(shown[:-1]) + " and " + shown[-1]
+
+
+def _reproduce_runtime(t: Tracer) -> str:
+    rt = f"{REPRO}:runtime"
+    per = t.get(rt + "/per_target")
+    hw = rt + "/hardware"
+    total = rt + "/total_seconds"
+    complete = t.get(rt + "/completed")
+    seconds = ", ".join(
+        f"`{r['target']}` {t.num(f'{rt}/per_target/{i}/seconds', 'sec1')}"
+        for i, r in enumerate(per)
+    )
+    loads = [
+        f"{rt}/per_target/{i}/{end}/0"
+        for i, r in enumerate(per)
+        for end in ("load_average_start", "load_average_end")
+        if end in r
+    ]
+    load_words = (
+        f": the one-minute load average, read when each target started and ended, ranged from "
+        f"{t.num(loads, 'dec1', 'min')} to {t.num(loads, 'dec1', 'max')}, while this run's "
+        f"compute libraries were capped at {t.num(hw + '/thread_cap', 'int')} threads"
+        if loads
+        else ""
+    )
+    return (
+        f"On a fresh clone of this repository at commit `{t.get(REPRO + ':clone_head')[:7]}`, "
+        "every target of `make all` ran in order from an empty `data/` directory "
+        + ("and finished" if complete else "(the run did not complete)")
+        + f": {t.num(total, 'sec1')} seconds of wall-clock time "
+        f"({t.num(total, 'minutes')} min, {t.num(total, 'hours1')} hours) on an "
+        f"{t.text(hw + '/cpu')} laptop with {t.num(hw + '/logical_cpus', 'int')} cores and "
+        f"{t.num(hw + '/memory_gb', 'int')} GB of memory, capped at "
+        f"{t.num(hw + '/thread_cap', 'int')} threads. Seconds per target: {seconds}. Another "
+        f"long job shared the laptop during the run, so these times include contention"
+        f"{load_words}. The largest size of `data/` after a target was "
+        f"{t.num(rt + '/largest_data_gb_after_a_target', 'dec1')} GB."
+    )
+
+
+def _reproduce_files(t: Tracer) -> str:
+    summ = f"{REPRO}:json_summary"
+    counts = t.get(summ)
+    other = [k for k in counts if k != "files_compared" and k not in OK_STATUSES]
+    ok_keys = [f"{summ}/{k}" for k in OK_STATUSES if k in counts]
+    runtime_words = "times, durations, commit hashes and run logs"
+    if other:
+        return (
+            f"Of the fresh run's {t.num(summ + '/files_compared', 'int')} results files, "
+            f"{t.num(ok_keys, 'int', 'sum')} were identical or differed only in runtime fields "
+            f"({runtime_words}); "
+            + ", ".join(f"{t.num(f'{summ}/{k}', 'int')} {STATUS_WORDS.get(k, k)}" for k in other)
+            + ". Each difference is listed in `results/reproduction.json` → `json_files` and "
+            "explained in `docs/decisions.md` (the fresh-clone comparison)."
+        )
+    hashed = t.get(REPRO + ":hashed_files") if t.has(REPRO + ":hashed_files") else []
+    words = {
+        "identical": "identical",
+        "runtime fields only": f"differing only in runtime fields ({runtime_words})",
+        "runtime fields and file hashes only": "differing only in runtime fields and in the "
+        f"file hash they record for {_names(hashed) if hashed else 'another file'}, "
+        + ("a file" if len(hashed) == 1 else "files")
+        + " whose own differences are runtime fields only",
+    }
+    parts = [f"{t.num(f'{summ}/{k}', 'int')} {words[k]}" for k in OK_STATUSES if k in counts]
+    listed = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
+    return (
+        f"All {t.num(summ + '/files_compared', 'int')} results files of the fresh run matched "
+        f"this repository's as committed at that commit: {listed}."
+    )
+
+
+def _reproduce_reports(t: Tracer) -> str:
+    base = f"{REPRO}:text_files"
+    txt = t.get(base)
+    same = [n for n, v in txt.items() if v["identical"]]
+    parts = [f"{_names(same)} {'were' if len(same) > 1 else 'was'} identical"] if same else []
+    for n, v in txt.items():
+        if v["identical"]:
+            continue
+        k = f"{base}/{_key(n)}/lines_differing"
+        n_lines = len(v["lines_differing"])
+        numbers = (
+            "with the same numbers apart from recorded times and hashes"
+            if v["lines_with_other_numbers_differing"] == 0
+            else f"{t.num(f'{base}/{_key(n)}/lines_with_other_numbers_differing', 'int')} of "
+            "them in other numbers too"
+        )
+        parts.append(
+            f"{_names([n])} differed in {t.num(k, 'int', 'len')} "
+            f"{'line' if n_lines == 1 else 'lines'}, {numbers}"
+        )
+    return (
+        "Against the versions committed at that commit, the regenerated "
+        + ("; ".join(parts[:-1]) + " and " + parts[-1] if len(parts) > 1 else parts[0])
+        + "."
+    )
+
+
+def _reproduce_later(t: Tracer) -> str:
+    base = f"{REPRO}:changed_after_clone/files"
+    files = t.get(base)
+    changed = [n for n, s in files.items() if s != "runtime fields only"]
+    if not changed:
+        return (
+            "No results value changed in this repository after that commit, so the comparison "
+            "covers the current results."
+        )
+    return (
+        f"After that commit, {t.num([f'{base}/{_key(n)}' for n in changed], 'int', 'count')} "
+        f"results {'file' if len(changed) == 1 else 'files'} changed in value in this repository "
+        f"({_names(changed)}); they were re-run from committed code here, not on the clone, and "
+        "the commits are listed in `docs/decisions.md`."
+    )
 
 
 def render_reproduce(t: Tracer) -> str:
@@ -715,52 +845,11 @@ def render_reproduce(t: Tracer) -> str:
             "The timing run of `make all` on a fresh clone has not been recorded yet "
             "(`results/reproduction.json`)."
         )
-    rt = f"{REPRO}:runtime"
-    per = t.get(rt + "/per_target")
-    hw = rt + "/hardware"
-    longest = sorted(range(len(per)), key=lambda i: -per[i]["seconds"])[:3]
-    longest_words = ", ".join(
-        f"`{per[i]['target']}` {t.num(f'{rt}/per_target/{i}/seconds', 'minutes')} min"
-        for i in longest
-    )
-    summ = f"{REPRO}:json_summary"
-    ok_keys = [f"{summ}/{k}" for k in ("identical", "runtime fields only") if t.has(f"{summ}/{k}")]
-    other = [
-        k for k in t.get(summ) if k not in ("files_compared", "identical", "runtime fields only")
-    ]
-    complete = t.get(rt + "/completed")
-    lines = [
-        "On a fresh clone of this repository, every target of `make all` ran in order from an "
-        "empty `data/` directory "
-        + ("and finished" if complete else "(the run did not complete)")
-        + f": {t.num(rt + '/total_seconds', 'hours1')} hours of wall-clock time "
-        f"({t.num(rt + '/total_seconds', 'minutes')} min) on an {t.text(hw + '/cpu')} laptop "
-        f"with {t.num(hw + '/logical_cpus', 'int')} cores and "
-        f"{t.num(hw + '/memory_gb', 'int')} GB of memory, capped at "
-        f"{t.num(hw + '/thread_cap', 'int')} threads and shared with other work. The longest "
-        f"targets were {longest_words}. The largest size of `data/` after a target was "
-        f"{t.num(rt + '/largest_data_gb_after_a_target', 'dec1')} GB.",
-    ]
-    runtime_words = "times, durations, commit hashes and run logs"
-    lines.append("")
-    if not other:
-        parts = " and ".join(
-            f"{t.num(k, 'int')} {'identical' if k.endswith('/identical') else 'differing only in runtime fields'}"
-            for k in ok_keys
-        )
-        lines.append(
-            f"All {t.num(summ + '/files_compared', 'int')} results files of the fresh run matched "
-            f"this repository's: {parts} ({runtime_words})."
-        )
-    else:
-        lines.append(
-            f"Of the fresh run's {t.num(summ + '/files_compared', 'int')} results files, "
-            f"{t.num(ok_keys, 'int', 'sum')} were identical or differed only in runtime fields "
-            f"({runtime_words}); "
-            + ", ".join(f"{t.num(f'{summ}/{k}', 'int')} {STATUS_WORDS.get(k, k)}" for k in other)
-            + ". Each difference is listed in `results/reproduction.json` → `json_files` and "
-            "explained in `docs/decisions.md` (the fresh-clone comparison)."
-        )
+    lines = [_reproduce_runtime(t), "", _reproduce_files(t)]
+    if t.has(f"{REPRO}:text_files"):
+        lines[-1] += " " + _reproduce_reports(t)
+    if t.has(f"{REPRO}:changed_after_clone/files"):
+        lines[-1] += " " + _reproduce_later(t)
     lines += ["", "Source: `results/reproduction.json`."]
     return "\n".join(lines)
 

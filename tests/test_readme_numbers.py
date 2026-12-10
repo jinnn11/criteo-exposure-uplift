@@ -101,14 +101,26 @@ def test_number_tokens(text, tokens):
     assert number_tokens(text) == tokens
 
 
-def _synthetic_reproduction(summary: dict) -> dict:
+def _synthetic_reproduction(summary: dict, hashed=(), text_lines=(), later=None) -> dict:
     per = [
         {"target": "data", "seconds": 61.9, "data_gb_after": 0.906},
         {"target": "audit-file", "seconds": 2551.1, "data_gb_after": 4.385},
         {"target": "sim", "seconds": 10812.4, "data_gb_after": 4.4},
         {"target": "report", "seconds": 12.0, "data_gb_after": 6.8},
     ]
+    for i, r in enumerate(per):
+        r["load_average_start"] = [2.0 + i, 1.0, 1.0]
+        r["load_average_end"] = [3.0 + 2 * i, 1.0, 1.0]  # 3.0 to 9.0; starts 2.0 to 5.0
+    text = {
+        "README.md": {"identical": True, "lines_differing": []},
+        "RESULTS.md": {
+            "identical": not text_lines,
+            "lines_differing": [{"line": n} for n, _ in text_lines],
+            "lines_with_other_numbers_differing": sum(not same for _, same in text_lines),
+        },
+    }
     return {
+        "clone_head": "abc1234def5678",
         "runtime": {
             "hardware": {
                 "cpu": "Apple M3 Pro",
@@ -122,28 +134,111 @@ def _synthetic_reproduction(summary: dict) -> dict:
             "largest_data_gb_after_a_target": 6.8,
         },
         "json_summary": summary,
+        "hashed_files": list(hashed),
+        "text_files": text,
+        "changed_after_clone": {"head": "f" * 40, "files": later or {}},
     }
 
 
-@pytest.mark.parametrize(
-    "summary, words",
-    [
-        ({"files_compared": 25, "identical": 3, "runtime fields only": 22}, "All 25 results files"),
-        (
-            {"files_compared": 25, "identical": 3, "runtime fields only": 20, "differs": 2},
-            "2 differ in some value",
-        ),
-    ],
-)
-def test_reproduce_section_traces_a_timing_record(summary, words):
+def _check_traces(results: dict, body: str, traces: list) -> None:
     from ceu.readme_report import resolve
 
-    results = {**load_results(ROOT), "reproduction.json": _synthetic_reproduction(summary)}
-    body, traces = render_sections(results)["reproduce"]
-    assert words in body and "3.7 hours" in body and "`sim` 180 min" in body
     for tr in traces:
         vals = [resolve(results, k) for k in tr.keys]
         expected = tr.text if tr.fmt == "verbatim" else FORMATS[tr.fmt](OPS[tr.op](vals))
         assert expected == tr.text
     text = f"<!-- BEGIN GENERATED: reproduce -->\n{body}\n<!-- END GENERATED: reproduce -->\n"
     assert untraced_numbers(text, {"reproduce": (body, traces)}) == {}
+
+
+@pytest.mark.parametrize(
+    "summary, hashed, words",
+    [
+        (
+            {"files_compared": 25, "identical": 3, "runtime fields only": 22},
+            (),
+            "All 25 results files of the fresh run matched this repository's as committed at "
+            "that commit: 3 identical and 22 differing only in runtime fields",
+        ),
+        (
+            {
+                "files_compared": 25,
+                "identical": 3,
+                "runtime fields only": 20,
+                "runtime fields and file hashes only": 2,
+            },
+            ("results/selection.json",),
+            "and 2 differing only in runtime fields and in the file hash they record for "
+            "`results/selection.json`, a file whose own differences are runtime fields only",
+        ),
+        (
+            {"files_compared": 25, "identical": 3, "runtime fields only": 20, "differs": 2},
+            (),
+            "2 differ in some value",
+        ),
+    ],
+)
+def test_reproduce_section_traces_a_timing_record(summary, hashed, words):
+    rep = _synthetic_reproduction(summary, hashed)
+    results = {**load_results(ROOT), "reproduction.json": rep}
+    body, traces = render_sections(results)["reproduce"]
+    assert words in body
+    assert "at commit `abc1234`" in body and "13,437.4 seconds" in body and "3.7 hours" in body
+    assert "Seconds per target: `data` 61.9, `audit-file` 2,551.1, `sim` 10,812.4" in body
+    assert "load average, read when each target started and ended, ranged from 2.0 to 9.0" in body
+    assert "README.md and RESULTS.md were identical" in body
+    assert "No results value changed in this repository after that commit" in body
+    _check_traces(results, body, traces)
+
+
+def test_reproduce_section_names_differing_report_lines_and_later_changes():
+    rep = _synthetic_reproduction(
+        {"files_compared": 25, "identical": 25},
+        text_lines=[(11, True)],
+        later={
+            "results/a.json": "values changed",
+            "results/b.json": "runtime fields only",
+            "docs/data/c.json": "values changed",
+        },
+    )
+    results = {**load_results(ROOT), "reproduction.json": rep}
+    body, traces = render_sections(results)["reproduce"]
+    assert (
+        "README.md was identical and RESULTS.md differed in 1 line, with the same numbers "
+        "apart from recorded times and hashes" in body
+    )
+    assert (
+        "After that commit, 2 results files changed in value in this repository "
+        "(`results/a.json` and `docs/data/c.json`)" in body
+    )
+    _check_traces(results, body, traces)
+    rep["text_files"]["RESULTS.md"] = {
+        "identical": False,
+        "lines_differing": [{"line": 3}, {"line": 9}],
+        "lines_with_other_numbers_differing": 1,
+    }
+    body, traces = render_sections(results)["reproduce"]
+    assert "RESULTS.md differed in 2 lines, 1 of them in other numbers too" in body
+    _check_traces(results, body, traces)
+
+
+def test_results_md_reproduction_section_reads_the_record():
+    from ceu.robustness_report import render_reproduction
+
+    rep = _synthetic_reproduction(
+        {"files_compared": 25, "identical": 3, "runtime fields and file hashes only": 22},
+        hashed=("results/selection.json",),
+        text_lines=[(11, True)],
+        later={"results/a.json": "values changed", "results/b.json": "runtime fields only"},
+    )
+    rep["runtime"]["hardware"] |= {"performance_cores": "5", "efficiency_cores": "6", "os": "x"}
+    text = render_reproduction({"reproduction.json": rep})
+    assert "A fresh clone (commit `abc1234`)" in text and "13,437.4 s, or 224 min" in text
+    assert "| `sim` | 10,812.4 | 180.2 | 4.0 → 7.0 | 4.4 |" in text
+    assert "the recorded hashes that differ are those of `results/selection.json`" in text
+    assert "No value differs outside them." in text
+    assert "RESULTS.md differs in 1 line (line 11; the same numbers apart from recorded" in text
+    assert "1 results file changed in value (`results/a.json`) and 1 in runtime fields only" in text
+    rep["json_summary"] = {"files_compared": 25, "identical": 24, "differs": 1}
+    text = render_reproduction({"reproduction.json": rep})
+    assert "1 differing in some other value" in text and "No value differs" not in text
