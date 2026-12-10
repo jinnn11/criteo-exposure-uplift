@@ -60,6 +60,15 @@ Web searches on 9 December 2026 (queries listed at the end), plus the arXiv and 
 4. Quote UpliftBench's "strong internal validity" from the arXiv abstract, not the README.
 5. Cite DRP (direct ROI prediction) as Zhou et al. (AAAI 2023), not as Du et al. (2019). Cite Du et al. (2019) only for what its paper confirms: the cost curve and AUCC, and ranking by the ratio of incremental value to incremental cost (their causal ratio, its Lagrangian variant and the Direct Ranking Model), on their own promotion experiment.
 
+## 5. Ad-effect measurement with exposure (context for S1)
+
+Added on 10 December 2026; both papers are cited in the README's prior-work table.
+
+- Johnson, G. A., Lewis, R. A., & Nubbemeyer, E. I. (2017). Ghost Ads: Improving the Economics of Measuring Online Ad Effectiveness. *Journal of Marketing Research*, 54(6), 867–884. The ad platform logs, for control users, the ads they would have been shown ("ghost ads"), so treated users who saw the ad can be compared with the control users who would have seen it, without paying for placebo ads.
+- Gordon, B. R., Zettelmeyer, F., Bhargava, N., & Chapsky, D. (2019). A Comparison of Approaches to Advertising Measurement: Evidence from Big Field Experiments at Facebook. *Marketing Science*, 38(2), 193–225. Observational methods applied to the same campaigns often fail to recover the experimental estimates of ad effects.
+
+What this repository does differently: the released Criteo file has no ghost-ad flag for controls (no control user is ever exposed), so the effect on exposed users is estimated with the Wald (instrumental-variable) ratio of the intent-to-treat effect to the exposure rate, and S1 shows the naive exposed-versus-unexposed gap beside it as a correctness check, not as a finding.
+
 ## Queries used (9 December 2026)
 
 1. `Criteo uplift dataset exposure compliance uplift modeling arXiv`
