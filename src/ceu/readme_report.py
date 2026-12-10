@@ -53,6 +53,8 @@ OPS: dict[str, Callable[[list], float]] = {
     "sum": sum,
     "len": lambda vals: len(vals[0]),
     "one_minus": lambda vals: 1 - vals[0],
+    "maxabs": lambda vals: max(abs(v) for v in vals),
+    "count": len,
 }
 # Numbers in text: an optional sign, digits with optional thousands separators, an optional
 # decimal part and an optional percent sign; digits glued to a letter, a digit or a dot on
@@ -513,7 +515,11 @@ def render_h2(t: Tracer) -> str:
         )
         + "The DiM cell lies above 0 because of ITT*'s set, which is small ("
         f"{t.num(f'{H2}/primary/sets_detail_ht/P8/share_of_users/point', 'pct1')} of users) and "
-        "highly reached: on it plain HT-design reads "
+        "highly reached ("
+        f"{t.num(R1_SETS + '/itt_star/exposure_rate_treated', 'pct1')} of its treated users "
+        "were shown an ad, against "
+        f"{t.num(R1_SETS + '/all_users/exposure_rate_treated', 'pct1')} of all treated "
+        "evaluation users): on it plain HT-design reads "
         f"{t.num(f'{H2}/cells/ht_r1/vpe_itt_star/point', 'dec2')} incremental visits per 1,000 "
         f"paid exposures, while DiM ({t.num(f'{H2}/cells/dim_r1/vpe_itt_star/point', 'dec2')}), "
         f"AIPW-p̂ ({t.num(f'{H2}/cells/aipw_r1/vpe_itt_star/point', 'dec2')}) and HT-design "
@@ -623,7 +629,8 @@ def render_robustness(t: Tracer) -> str:
         "R9 asks the release simulation, at exact expectations, whether each estimator gets the "
         "sign of a known policy difference right. ITT ranking minus reach ranking: HT-design "
         f"{t.num(c['ht'] + '/h1', 'int')} of {t.num(c['ht'] + '/cells', 'int')} cells, R2(c) "
-        f"{t.num(c['htc'] + '/h1', 'int')}, AIPW {t.num(c['adjusted'] + '/h1', 'int')}, DiM "
+        f"{t.num(c['htc'] + '/h1', 'int')}, AIPW with the true nuisances "
+        f"{t.num(c['adjusted'] + '/h1', 'int')}, DiM "
         f"{t.num(c['dim'] + '/h1', 'int')}. G with every non-visitor weighted as released: "
         f"HT-design {t.num(c['ht'] + '/h2_r1', 'int')}, R2(c) {t.num(c['htc'] + '/h2_r1', 'int')}, "
         f"AIPW {t.num(c['adjusted'] + '/h2_r1', 'int')}, DiM {t.num(c['dim'] + '/h2_r1', 'int')}; "
@@ -638,17 +645,31 @@ def render_robustness(t: Tracer) -> str:
     return "\n".join(lines)
 
 
+R1_SETS = "robustness/r1_estimators.json:set_composition"
+
+
 def _r10_words(t: Tracer) -> str:
-    flags = [
-        ok
-        for r in t.get("replication_fl.json:rankings").values()
+    rankings = t.get("replication_fl.json:rankings")
+    compared = [
+        (name, metric)
+        for name, r in rankings.items()
         if "within_tolerance" in r
-        for ok in r["within_tolerance"].values()
+        for metric in r["within_tolerance"]
     ]
-    tol = t.num("replication_fl.json:tolerance_points", "g")
-    if all(flags):
-        return f"every compared value within {tol} incremental visits per 1,000 users of the published table"
-    return f"some compared values lie more than {tol} incremental visits per 1,000 users from the published table"
+    flags = [rankings[n]["within_tolerance"][m] for n, m in compared]
+    diffs = [
+        f"replication_fl.json:rankings/{n}/difference_ours_minus_published/{m}" for n, m in compared
+    ]
+    words = (
+        f"all {t.num(diffs, 'int', op='count')} compared values"
+        if all(flags)
+        else "not every compared value"
+    )
+    return (
+        f"{words} within the planned {t.num('replication_fl.json:tolerance_points', 'g')} "
+        "incremental visits per 1,000 users of the published table, largest difference "
+        f"{t.num(diffs, 'dec2', op='maxabs')}"
+    )
 
 
 REPRO = "reproduction.json"
