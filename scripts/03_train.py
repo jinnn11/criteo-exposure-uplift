@@ -6,7 +6,9 @@
   results/manifest.json, and the split profile to results/splits.json.
 - ``nuisances``: fits p_nv, mu0, mu1, e, e_minus, a_hat and p_all on the fit rows with
   early stopping on the validation rows of the same population, saves them under
-  data/models/, and logs validation AUC and log-loss to results/nuisances.json.
+  data/models/, and logs validation AUC and log-loss to results/nuisances.json. p_nv_logit
+  is the pre-registered cross-check of p_nv: an unpenalized logistic regression on decile
+  dummies of the exact float64 features, bins learned on the fit rows (report-only).
 
 Each model is fit by its own function that loads an explicit column list: the reach
 model e never loads `visit` or `conversion`, and e_minus and p_nv read `visit` only to
@@ -28,9 +30,15 @@ import pyarrow.parquet as pq
 
 from ceu import audit as A
 from ceu.config import RESULTS, load_config, path, set_thread_caps
-from ceu.data import FEATURES, parquet_path
+from ceu.data import FEATURES, features_f64_path, parquet_path
 from ceu.io import read_json, update_json, write_json
-from ceu.nuisance import fit_lgb
+from ceu.nuisance import (
+    apply_decile_bins,
+    fit_decile_bins,
+    fit_lgb,
+    fit_logistic_deciles,
+    predict_logistic_deciles,
+)
 from ceu.splits import EVAL, FIT, VAL, assign_split, straddling_groups
 
 SPLITS = path("data/splits")
@@ -46,6 +54,8 @@ COLUMNS = {
     "e_minus": FEATURES + ["treatment", "exposure", "visit"],  # visit: row filter only
     "a_hat": FEATURES + ["treatment", "exposure", "visit"],  # visit: row filter only
     "p_all": FEATURES + ["treatment"],
+    # features read as exact float64 values (bins as in A5.3); visit: row filter only
+    "p_nv_logit": FEATURES + ["treatment", "visit"],
 }
 # (label column, population rule, LightGBM spec name)
 MODEL_SPECS = {
@@ -56,6 +66,7 @@ MODEL_SPECS = {
     "e_minus": ("exposure", "treated non-visitors", "default"),
     "a_hat": ("exposure", "treated visitors", "default"),
     "p_all": ("treatment", "all rows", "default"),
+    "p_nv_logit": ("treatment", "non-visitors, both arms", "logistic_deciles"),
 }
 
 
@@ -121,7 +132,7 @@ def part_split(cfg) -> None:
 
 def population(name: str, d: dict) -> np.ndarray:
     t = d["treatment"].astype(bool)
-    if name == "p_nv":
+    if name in ("p_nv", "p_nv_logit"):
         return d["visit"] == 0
     if name == "mu0":
         return ~t
@@ -134,9 +145,38 @@ def population(name: str, d: dict) -> np.ndarray:
     return np.ones(t.size, bool)
 
 
+def validation_record(cfg, name: str, y_fit: np.ndarray, yv: np.ndarray, pv: np.ndarray) -> dict:
+    """Validation AUC and log-loss next to the constant model; range, clip rate and
+    calibration bins for the design propensities."""
+    rec = {
+        "validation_auc": A.auc_delong(yv, pv)["auc"],
+        "validation_logloss": A.log_loss(yv, pv),
+        "validation_logloss_constant": A.log_loss(yv, np.full(yv.size, y_fit.mean())),
+        "validation_label_rate": float(yv.mean()),
+        "validation_mean_prediction": float(pv.mean()),
+    }
+    if name in ("p_nv", "p_nv_logit"):
+        clip = cfg["propensity_clip"]
+        rec["validation_range"] = [float(pv.min()), float(pv.max())]
+        rec["validation_clip_rate"] = float(((pv < clip[0]) | (pv > clip[1])).mean())
+        edges = np.unique(np.quantile(pv, np.linspace(0, 1, 11)[1:-1]))
+        b = np.searchsorted(edges, pv, side="right")
+        rec["validation_calibration"] = [
+            {
+                "n": int((b == i).sum()),
+                "mean_pred": float(pv[b == i].mean()),
+                "share_treated": float(yv[b == i].mean()),
+            }
+            for i in np.unique(b)
+        ]
+    return rec
+
+
 def fit_one(cfg, name: str, split: np.ndarray) -> dict:
-    """Fit one nuisance model. Loads only COLUMNS[name]; features are f0-f11 only."""
+    """Fit one LightGBM nuisance model. Loads only COLUMNS[name]; features are f0-f11 only."""
     label_col, pop_desc, spec_name = MODEL_SPECS[name]
+    if spec_name == "logistic_deciles":
+        return fit_logistic(cfg, name, split)
     d = load(COLUMNS[name])
     x = np.column_stack([d[f] for f in FEATURES])
     pop = population(name, d)
@@ -155,7 +195,6 @@ def fit_one(cfg, name: str, split: np.ndarray) -> dict:
     )
     assert booster.feature_name() == FEATURES
     pv = booster.predict(x[val], num_iteration=booster.best_iteration)
-    yv = label[val]
     MODELS.mkdir(parents=True, exist_ok=True)
     mfile = MODELS / f"{name}.txt"
     booster.save_model(str(mfile), num_iteration=booster.best_iteration)
@@ -166,32 +205,68 @@ def fit_one(cfg, name: str, split: np.ndarray) -> dict:
         "fit_rows": int(fit.sum()),
         "validation_rows": int(val.sum()),
         "best_iteration": int(booster.best_iteration),
-        "validation_auc": A.auc_delong(yv, pv)["auc"],
-        "validation_logloss": A.log_loss(yv, pv),
-        "validation_logloss_constant": A.log_loss(yv, np.full(yv.size, label[fit].mean())),
-        "validation_label_rate": float(yv.mean()),
-        "validation_mean_prediction": float(pv.mean()),
+        **validation_record(cfg, name, label[fit], label[val], pv),
         "feature_names": booster.feature_name(),
         "columns_loaded": COLUMNS[name],
         "model_sha256": sha256(mfile),
         "seconds": time.time() - t0,
     }
-    if name == "p_nv":
-        clip = cfg["propensity_clip"]
-        rec["validation_range"] = [float(pv.min()), float(pv.max())]
-        rec["validation_clip_rate"] = float(((pv < clip[0]) | (pv > clip[1])).mean())
-        edges = np.unique(np.quantile(pv, np.linspace(0, 1, 11)[1:-1]))
-        b = np.searchsorted(edges, pv, side="right")
-        rec["validation_calibration"] = [
-            {
-                "n": int((b == i).sum()),
-                "mean_pred": float(pv[b == i].mean()),
-                "share_treated": float(yv[b == i].mean()),
-            }
-            for i in np.unique(b)
-        ]
     log(
         f"{name}: best_iteration {rec['best_iteration']}, val AUC {rec['validation_auc']:.4f}, "
+        f"log-loss {rec['validation_logloss']:.5f} vs {rec['validation_logloss_constant']:.5f}"
+    )
+    return rec
+
+
+def fit_logistic(cfg, name: str, split: np.ndarray) -> dict:
+    """The decile-dummy logistic cross-check of p_nv (PREREGISTRATION.md, section 2; A1.3).
+
+    Features are the exact float64 values; bins are learned on all fit rows and applied
+    to the validation rows. Unpenalized, so no early stopping is needed.
+    """
+    label_col, pop_desc, _ = MODEL_SPECS[name]
+    flags = [c for c in COLUMNS[name] if c not in FEATURES]
+    d = load(flags)
+    table = pq.read_table(features_f64_path(), columns=FEATURES)
+    x = np.column_stack([table.column(f).to_numpy() for f in FEATURES])
+    del table
+    pop = population(name, d)
+    label = d[label_col].astype(np.int8)
+    fit, val = pop & (split == FIT), pop & (split == VAL)
+    t0 = time.time()
+    specs = fit_decile_bins(x[split == FIT])
+    codes_fit, sizes = apply_decile_bins(x[fit], specs)
+    model = fit_logistic_deciles(codes_fit, sizes, label[fit])
+    codes_val, _ = apply_decile_bins(x[val], specs)
+    pv = predict_logistic_deciles(model, codes_val, sizes)
+    MODELS.mkdir(parents=True, exist_ok=True)
+    mfile = MODELS / f"{name}.npz"
+    np.savez(
+        mfile,
+        coef=model.coef_.ravel(),
+        intercept=model.intercept_,
+        sizes=np.asarray(sizes),
+        **{f"edges_{f}": s["edges"] for f, s in zip(FEATURES, specs, strict=True)},
+        **{f"heavy_{f}": s["heavy"] for f, s in zip(FEATURES, specs, strict=True)},
+    )
+    rec = {
+        "label": label_col,
+        "population": pop_desc,
+        "settings": "unpenalized logistic regression on decile dummies of the exact float64 "
+        "features (bins learned on all fit rows; a point mass holding at least 1% of them "
+        "gets its own bin)",
+        "fit_rows": int(fit.sum()),
+        "validation_rows": int(val.sum()),
+        "n_iter": int(model.n_iter_[0]),
+        "dummy_columns": int(sum(sizes) - len(sizes)),
+        **validation_record(cfg, name, label[fit], label[val], pv),
+        "feature_names": FEATURES,
+        "columns_loaded": COLUMNS[name],
+        "model_sha256": sha256(mfile),
+        "seconds": time.time() - t0,
+    }
+    log(
+        f"{name}: n_iter {rec['n_iter']}, val AUC {rec['validation_auc']:.4f}, "
         f"log-loss {rec['validation_logloss']:.5f} vs {rec['validation_logloss_constant']:.5f}"
     )
     return rec

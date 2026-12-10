@@ -198,3 +198,55 @@ def crossfit_logistic_deciles(
         info.append({"fold": k, "n_fit": int(fit.sum()), "n_iter": int(model.n_iter_[0])})
         log(f"[logistic deciles] fold {k}: n_iter={info[-1]['n_iter']}")
     return oof, info
+
+
+def fit_decile_bins(x: np.ndarray, bins: int = 10, min_point_share: float = 0.01) -> list[dict]:
+    """Per-feature bin edges and point masses learned on the rows given.
+
+    The same rule as ``ceu.audit.quantile_bins``, kept so that it can be applied to new
+    rows: ``apply_decile_bins(x, fit_decile_bins(x))`` reproduces quantile_bins column by
+    column. Used where bins are learned on training rows and applied to validation and
+    evaluation rows.
+    """
+    qs = np.linspace(0, 1, bins + 1)[1:-1]
+    specs = []
+    for j in range(x.shape[1]):
+        col = x[:, j]
+        edges = np.unique(np.quantile(col, qs))
+        idx = np.searchsorted(edges, col, side="left")
+        on_edge = (idx < edges.size) & (col == edges[np.minimum(idx, edges.size - 1)])
+        heavy = np.bincount(idx[on_edge], minlength=edges.size) >= min_point_share * col.size
+        specs.append({"edges": edges, "heavy": heavy})
+    return specs
+
+
+def apply_decile_bins(x: np.ndarray, specs: list[dict]) -> tuple[np.ndarray, list[int]]:
+    """Raw bin codes 0..2E (E edges per feature) and the code-space size per feature."""
+    codes = np.empty(x.shape, dtype=np.int16)
+    sizes = []
+    for j, s in enumerate(specs):
+        edges, heavy = s["edges"], s["heavy"]
+        col = x[:, j]
+        idx = np.searchsorted(edges, col, side="left")
+        last = np.minimum(idx, edges.size - 1)
+        on_edge = (idx < edges.size) & (col == edges[last])
+        codes[:, j] = 2 * idx + (on_edge & heavy[last])
+        sizes.append(2 * edges.size + 1)
+    return codes, sizes
+
+
+def fit_logistic_deciles(codes: np.ndarray, sizes: list[int], label: np.ndarray):
+    """Unpenalized logistic regression on decile dummies (one fit, no cross-fitting).
+
+    A code that never occurs in the fitting rows gives an all-zero column, whose
+    coefficient stays at 0 (its gradient is zero), so such rows get the reference bin.
+    """
+    from sklearn.linear_model import LogisticRegression
+
+    model = LogisticRegression(C=np.inf, solver="lbfgs", max_iter=1000, tol=1e-8)  # unpenalized
+    model.fit(_onehot(codes, sizes), label)
+    return model
+
+
+def predict_logistic_deciles(model, codes: np.ndarray, sizes: list[int]) -> np.ndarray:
+    return model.predict_proba(_onehot(codes, sizes))[:, 1]

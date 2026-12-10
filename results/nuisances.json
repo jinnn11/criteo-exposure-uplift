@@ -122,6 +122,9 @@
     },
     "p_all": {
       "written_utc": "2026-12-10T01:10:58Z"
+    },
+    "p_nv_logit": {
+      "written_utc": "2026-12-10T02:28:41Z"
     }
   },
   "mu0": {
@@ -394,5 +397,108 @@
     ],
     "model_sha256": "59f7dbfd5c7497cdcd51bd026a836e3f10ec7f9d618fd6621cf3ec123b6c436d",
     "seconds": 11.442302227020264
+  },
+  "p_nv_logit": {
+    "label": "treatment",
+    "population": "non-visitors, both arms",
+    "settings": "unpenalized logistic regression on decile dummies of the exact float64 features (bins learned on all fit rows; a point mass holding at least 1% of them gets its own bin)",
+    "fit_rows": 7457775,
+    "validation_rows": 1863456,
+    "n_iter": 116,
+    "dummy_columns": 72,
+    "validation_auc": 0.5059752547687778,
+    "validation_logloss": 0.425291569301411,
+    "validation_logloss_constant": 0.4253462133362347,
+    "validation_label_rate": 0.8484745548056943,
+    "validation_mean_prediction": 0.8486929497508898,
+    "validation_range": [
+      0.8375092636923873,
+      0.8770679615646312
+    ],
+    "validation_clip_rate": 0.0,
+    "validation_calibration": [
+      {
+        "n": 185354,
+        "mean_pred": 0.8444152569927619,
+        "share_treated": 0.8457707953429654
+      },
+      {
+        "n": 185440,
+        "mean_pred": 0.8456581658562299,
+        "share_treated": 0.8437607851596204
+      },
+      {
+        "n": 188231,
+        "mean_pred": 0.846478788945253,
+        "share_treated": 0.8461783659439731
+      },
+      {
+        "n": 186006,
+        "mean_pred": 0.8474295177827821,
+        "share_treated": 0.8478167370945023
+      },
+      {
+        "n": 178077,
+        "mean_pred": 0.8478856801390614,
+        "share_treated": 0.8485318148890648
+      },
+      {
+        "n": 161899,
+        "mean_pred": 0.8481236912493708,
+        "share_treated": 0.8491652202916633
+      },
+      {
+        "n": 184131,
+        "mean_pred": 0.8485201408245495,
+        "share_treated": 0.8499763755152582
+      },
+      {
+        "n": 207913,
+        "mean_pred": 0.8490041201361939,
+        "share_treated": 0.8488454305406589
+      },
+      {
+        "n": 197193,
+        "mean_pred": 0.8507972768032243,
+        "share_treated": 0.8478546398705836
+      },
+      {
+        "n": 189212,
+        "mean_pred": 0.8581824139426425,
+        "share_treated": 0.8568061222332621
+      }
+    ],
+    "feature_names": [
+      "f0",
+      "f1",
+      "f2",
+      "f3",
+      "f4",
+      "f5",
+      "f6",
+      "f7",
+      "f8",
+      "f9",
+      "f10",
+      "f11"
+    ],
+    "columns_loaded": [
+      "f0",
+      "f1",
+      "f2",
+      "f3",
+      "f4",
+      "f5",
+      "f6",
+      "f7",
+      "f8",
+      "f9",
+      "f10",
+      "f11",
+      "treatment",
+      "visit"
+    ],
+    "model_sha256": "5b3d5c3c4061ee72b53674b4bcc5a4633a04723586673893d93f566dbfb538be",
+    "seconds": 32.60173487663269
   }
 }

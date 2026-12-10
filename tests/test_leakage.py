@@ -45,12 +45,36 @@ def test_column_lists_keep_outcomes_out_of_features_and_reach_away_from_visits()
     # visit is loaded only by the outcome models (label) and as a row filter
     assert {n for n, c in mod.COLUMNS.items() if "visit" in c} == {
         "p_nv",
+        "p_nv_logit",
         "mu0",
         "mu1",
         "e_minus",
         "a_hat",
     }
     assert not set(OUTCOMES) & set(FEATURES)
+
+
+def test_decile_bins_learned_on_training_rows_reproduce_the_audit_bins():
+    from ceu.audit import quantile_bins
+    from ceu.nuisance import apply_decile_bins, fit_decile_bins
+
+    rng = np.random.default_rng(1)
+    n = 50_000
+    x = np.column_stack(
+        [
+            rng.normal(size=n),
+            np.where(rng.random(n) < 0.9, 0.0, rng.exponential(size=n)),  # point mass
+            rng.integers(0, 4, n).astype(float),  # few distinct values
+        ]
+    )
+    specs = fit_decile_bins(x)
+    codes, sizes = apply_decile_bins(x, specs)
+    for j in range(x.shape[1]):
+        assert np.array_equal(codes[:, j], quantile_bins(x[:, j]))
+        assert codes[:, j].max() < sizes[j]
+    # New rows get codes from the training edges, inside the same code space.
+    new, _ = apply_decile_bins(rng.normal(size=(1000, 3)) * 3, specs)
+    assert (new >= 0).all() and (new < np.asarray(sizes)).all()
 
 
 @pytest.mark.slow
