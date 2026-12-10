@@ -3,9 +3,10 @@
 
 Panels: (a) per-feature balance z on all rows, non-visitors and visitors; (b) the
 footprint test; (c) the released file's relative visit lift under every estimator;
-(d) the same estimators' bias against the known lift on simulated releases. Panels (c)
-and (d) share their rows. Every number drawn or printed comes from results/audit.json
-or results/pipeline_sim.json.
+(d) the same estimators' bias against the known lift on simulated releases (main grid);
+(e) the same for the second calibration, when it has run. Panels (c) to (e) share their
+rows, and (d) and (e) their x-axis. Every number drawn or printed comes from
+results/audit.json or results/pipeline_sim.json.
 """
 
 from __future__ import annotations
@@ -141,8 +142,7 @@ def panel_forest(ax, audit: dict) -> None:
     )
 
 
-def panel_simulation(ax, sim: dict) -> None:
-    cells = [c for c in sim["cells"] if "fitted" in c]
+def panel_simulation(ax, cells: list[dict], title: str, legend: bool) -> None:
     qs = sorted({c["q"] for c in cells})
     color = dict(zip(qs, ORDINAL_BLUE, strict=True))
     ax.axvline(0, color=MUTED, lw=0.8, zorder=0)
@@ -161,7 +161,9 @@ def panel_simulation(ax, sim: dict) -> None:
     ax.set_ylim(len(ROWS) - 0.5, -0.5)
     ax.tick_params(axis="y", left=False, labelleft=False)
     ax.set_xlabel("Bias against the known lift, points (simulated)")
-    ax.set_title("(d) Simulated releases: bias by estimator", loc="left")
+    ax.set_title(title, loc="left")
+    if not legend:
+        return
     handles = [
         Line2D([], [], marker="s", lw=0, ms=6, color=color[q], label=f"q = {q:g}") for q in qs
     ] + [
@@ -179,6 +181,23 @@ def panel_simulation(ax, sim: dict) -> None:
     )
 
 
+def _sim_cells(sim: dict, variant: str | None) -> list[dict]:
+    """Fitted-nuisance cells of the main grid (None) or of a second calibration."""
+    cells = sim["cells"] if variant is None else sim[variant]["cells"]
+    return [c for c in cells if "fitted" in c]
+
+
+def _share_line(cells: list[dict], what: str) -> str:
+    low = lambda qq: qq <= 0.3  # noqa: E731
+    f1 = sim_per_release(cells, "ht_lgb_r1", low)
+    ft = sim_per_release(cells, "true", low)
+    return (
+        f"Simulated releases with q <= 0.3 ({what}, {len(f1)} releases, values per release): "
+        f"F at r = 1 is {_pct(min(f1))} to {_pct(max(f1))} while the true share is "
+        f"{_pct(min(ft))} to {_pct(max(ft))}."
+    )
+
+
 def note_text(audit: dict, sim: dict) -> str:
     F = audit["effects"]["F"]
     v, q = F["versions"], F["quoted"]
@@ -191,34 +210,55 @@ def note_text(audit: dict, sim: dict) -> str:
             ("ht_lgb_r1", "r = 1"),
         )
     )
-    cells = [c for c in sim["cells"] if "fitted" in c]
-    low = lambda qq: qq <= 0.3  # noqa: E731
-    f1 = sim_per_release(cells, "ht_lgb_r1", low)
-    ft = sim_per_release(cells, "true", low)
-    return (
-        f"Footprint share F of the covariate adjustment (HT-design, LightGBM p_nv): {by_r}.\n"
+    lines = [
+        f"Footprint share F of the covariate adjustment (HT-design, LightGBM p_nv): {by_r}.",
         f"Pre-registered quote, the smallest version among propensity models that pass the "
         f"balance check: {_pct(q['point'])} {_pct_ci(q['ci95'])} ({q['version']}), read as "
-        f'"{q["reading"].split(":")[0]}" (rule {q["rule"]}).\n'
-        f"Simulated releases with q <= 0.3 (main grid, {len(f1)} releases, values per release): "
-        f"F at r = 1 is {_pct(min(f1))} to {_pct(max(f1))} while the true share is "
-        f"{_pct(min(ft))} to {_pct(max(ft))}. r is the assumed inverse of q, which Criteo "
-        f"withheld. Panel (d): bias means over each cell's releases (fitted nuisances)."
+        f'"{q["reading"].split(":")[0]}" (rule {q["rule"]}).',
+        _share_line(_sim_cells(sim, None), "main grid"),
+    ]
+    if "unequal_arms" in sim:
+        lines.append(_share_line(_sim_cells(sim, "unequal_arms"), "second calibration"))
+    lines.append(
+        "r is the assumed inverse of q, which Criteo withheld. Simulation panels: bias means "
+        "over each cell's releases (fitted nuisances)."
+        + (
+            " (e): tests enter at unequal arm ratios and only the pooled release is re-balanced,"
+            " so one feature's non-visitor imbalance matches the file's largest."
+            if "unequal_arms" in sim
+            else ""
+        )
     )
+    return "\n".join(lines)
 
 
 def audit_figure() -> None:
     audit = read_json(RESULTS / "audit.json")
     sim = read_json(RESULTS / "pipeline_sim.json")
+    second = "unequal_arms" in sim
     style()
-    fig = plt.figure(figsize=(18, 5.6))
-    gs = fig.add_gridspec(1, 4, width_ratios=[1.0, 1.0, 1.0, 0.9], wspace=0.75)
-    ax = [fig.add_subplot(gs[0, j]) for j in range(4)]
+    n = 5 if second else 4
+    fig = plt.figure(figsize=(22.5 if second else 18, 5.6))
+    gs = fig.add_gridspec(1, n, width_ratios=[1.0, 1.0, 1.0] + [0.9] * (n - 3), wspace=0.75)
+    ax = [fig.add_subplot(gs[0, j]) for j in range(n)]
     panel_balance(ax[0], audit)
     panel_footprint(ax[1], audit)
     panel_forest(ax[2], audit)
-    panel_simulation(ax[3], sim)
-    fig.text(0.125, -0.05, note_text(audit, sim), fontsize=8, va="top", ha="left")
+    panel_simulation(
+        ax[3],
+        _sim_cells(sim, None),
+        "(d) Simulation, main grid: bias" if second else "(d) Simulated releases: bias",
+        legend=not second,
+    )
+    if second:
+        ax[4].sharex(ax[3])
+        panel_simulation(
+            ax[4],
+            _sim_cells(sim, "unequal_arms"),
+            "(e) Simulation, second calibration: bias",
+            legend=True,
+        )
+    fig.text(0.1, -0.05, note_text(audit, sim), fontsize=8, va="top", ha="left")
     save(fig, "audit")
 
 
