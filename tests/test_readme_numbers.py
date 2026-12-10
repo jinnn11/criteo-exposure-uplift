@@ -99,3 +99,51 @@ def test_the_checks_catch_numbers_typed_by_hand(sections):
 )
 def test_number_tokens(text, tokens):
     assert number_tokens(text) == tokens
+
+
+def _synthetic_reproduction(summary: dict) -> dict:
+    per = [
+        {"target": "data", "seconds": 61.9, "data_gb_after": 0.906},
+        {"target": "audit-file", "seconds": 2551.1, "data_gb_after": 4.385},
+        {"target": "sim", "seconds": 10812.4, "data_gb_after": 4.4},
+        {"target": "report", "seconds": 12.0, "data_gb_after": 6.8},
+    ]
+    return {
+        "runtime": {
+            "hardware": {
+                "cpu": "Apple M3 Pro",
+                "logical_cpus": 11,
+                "memory_gb": 18.0,
+                "thread_cap": 5,
+            },
+            "completed": True,
+            "per_target": per,
+            "total_seconds": round(sum(r["seconds"] for r in per), 1),
+            "largest_data_gb_after_a_target": 6.8,
+        },
+        "json_summary": summary,
+    }
+
+
+@pytest.mark.parametrize(
+    "summary, words",
+    [
+        ({"files_compared": 25, "identical": 3, "runtime fields only": 22}, "All 25 results files"),
+        (
+            {"files_compared": 25, "identical": 3, "runtime fields only": 20, "differs": 2},
+            "2 differ in some value",
+        ),
+    ],
+)
+def test_reproduce_section_traces_a_timing_record(summary, words):
+    from ceu.readme_report import resolve
+
+    results = {**load_results(ROOT), "reproduction.json": _synthetic_reproduction(summary)}
+    body, traces = render_sections(results)["reproduce"]
+    assert words in body and "3.7 hours" in body and "`sim` 180 min" in body
+    for tr in traces:
+        vals = [resolve(results, k) for k in tr.keys]
+        expected = tr.text if tr.fmt == "verbatim" else FORMATS[tr.fmt](OPS[tr.op](vals))
+        assert expected == tr.text
+    text = f"<!-- BEGIN GENERATED: reproduce -->\n{body}\n<!-- END GENERATED: reproduce -->\n"
+    assert untraced_numbers(text, {"reproduce": (body, traces)}) == {}

@@ -673,6 +673,11 @@ def _r10_words(t: Tracer) -> str:
 
 
 REPRO = "reproduction.json"
+STATUS_WORDS = {
+    "differs": "differ in some value",
+    "missing in clone": "are missing in the clone",
+    "missing in repository": "are missing in this repository",
+}
 
 
 def render_reproduce(t: Tracer) -> str:
@@ -707,17 +712,25 @@ def render_reproduce(t: Tracer) -> str:
         f"targets were {longest_words}. The largest size of `data/` after a target was "
         f"{t.num(rt + '/largest_data_gb_after_a_target', 'dec1')} GB.",
     ]
-    if ok_keys:
-        lines.append("")
+    runtime_words = "times, durations, commit hashes and run logs"
+    lines.append("")
+    if not other:
+        parts = " and ".join(
+            f"{t.num(k, 'int')} {'identical' if k.endswith('/identical') else 'differing only in runtime fields'}"
+            for k in ok_keys
+        )
         lines.append(
-            f"The fresh run's results files matched this repository's: "
-            f"{t.num(ok_keys, 'int', 'sum')} of {t.num(summ + '/files_compared', 'int')} were "
-            "identical or differed only in runtime fields (times, commit hashes and run logs)"
-            + (
-                "; the other differences are listed and explained in `docs/decisions.md` (Day 6)."
-                if other
-                else "."
-            )
+            f"All {t.num(summ + '/files_compared', 'int')} results files of the fresh run matched "
+            f"this repository's: {parts} ({runtime_words})."
+        )
+    else:
+        lines.append(
+            f"Of the fresh run's {t.num(summ + '/files_compared', 'int')} results files, "
+            f"{t.num(ok_keys, 'int', 'sum')} were identical or differed only in runtime fields "
+            f"({runtime_words}); "
+            + ", ".join(f"{t.num(f'{summ}/{k}', 'int')} {STATUS_WORDS.get(k, k)}" for k in other)
+            + ". Each difference is listed in `results/reproduction.json` → `json_files` and "
+            "explained in `docs/decisions.md` (the fresh-clone comparison)."
         )
     lines += ["", "Source: `results/reproduction.json`."]
     return "\n".join(lines)

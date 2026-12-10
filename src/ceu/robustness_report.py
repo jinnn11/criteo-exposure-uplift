@@ -431,17 +431,23 @@ def render_reproduction(res: dict) -> str:
             out.append(f"| `{r['target']}` | {r['seconds'] / 60:,.1f} | {r['data_gb_after']:.1f} |")
         js = rep["json_summary"]
         parts = [f"{v} {k}" for k, v in js.items() if k != "files_compared"]
+        clean = set(js) <= {"files_compared", "identical", "runtime fields only"}
         out += [
             "",
             f"Its results/*.json, compared value by value with this repository's: "
             f"{js['files_compared']} files, " + ", ".join(parts) + ". Runtime fields are times, "
-            "durations, commit hashes and run logs. Every other difference is listed in "
-            "`results/reproduction.json` → `json_files` and explained in `docs/decisions.md` "
-            "(Day 6).",
+            "durations, commit hashes and run logs. "
+            + (
+                "No value differs outside them."
+                if clean
+                else "Every other difference is listed in `results/reproduction.json` → "
+                "`json_files` and explained in `docs/decisions.md` (Day 6)."
+            ),
+            "",
         ]
         txt = rep["text_files"]
         out.append(
-            "Regenerated reports against the versions committed at the clone's commit: "
+            "Its regenerated reports against the versions committed at the clone's commit: "
             + "; ".join(
                 f"{k} {'identical' if v['identical'] else str(len(v['lines_differing'])) + ' lines differ'}"
                 for k, v in txt.items()
