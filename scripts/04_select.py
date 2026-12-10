@@ -11,12 +11,15 @@
   been chosen. It never changes the choice.
 - ``--stage diag`` (report-only, after ``tau``): where the P9 floors bind, the spread of
   P10's training target on validation, and a comparison of the validation and evaluation
-  score distributions (scores only; no evaluation outcome is read).
+  score distributions (scores only; no evaluation outcome is used).
 
 Validation metrics use HT-design: h^Y and h^D from the validation rows' assignment,
 exposure and visit, with the training-fitted p_nv clipped as pre-registered. The
 ``itt`` and ``tau`` stages refuse to run once the evaluation set has been scored, so
-the choice is always written before scoring. Nothing here reads an evaluation row.
+the choice is always written before scoring. The assignment, exposure and visit columns
+are read from the Parquet file for all rows and cut to the validation rows at once
+(``load_validation``, ``stage_diag``): no evaluation outcome is used in any computation
+or written anywhere.
 """
 
 from __future__ import annotations
