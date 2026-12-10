@@ -841,7 +841,8 @@ def per_exposure_figure() -> None:
     axc.set_xlabel(r"Decile of $\hat\tau_c$ (1 = highest scores)")
     axc.set_ylabel("Incremental visits per 1,000 paid\nexposures (symmetric log scale)")
     axc.set_title(r"(b) Calibration of $\hat\tau_c$ by decile", loc="left")
-    axc.legend(fontsize=7.2, loc="upper right")
+    axc.set_ylim(min(lo.min(), 0) * 1.6 - 1, max(pred.max(), hi.max()) * 1.8)
+    axc.legend(fontsize=7.2, loc="lower right", bbox_to_anchor=(0.99, 0.02))
     save(fig, "per_exposure")
 
 
