@@ -493,6 +493,71 @@ def ci_sign(ci: list[float]) -> int:
     return 1 if ci[0] > 0 else -1 if ci[1] < 0 else 0
 
 
+# The two conclusions an H1 readout supports, each read from a 95% CI against 0.
+H1_CONCLUSIONS = {
+    "share": "reach reproduces part of ITT*'s value above random (the share against 0)",
+    "paired_difference_reach_minus_itt": "reach falls short of, matches or exceeds ITT* "
+    "(the paired difference reach − ITT* against 0)",
+}
+
+
+def h1_robustness(readouts: dict, primary: str = "ht") -> dict:
+    """The robustness label of PREREGISTRATION.md, section 2, for one H1 readout.
+
+    ``readouts``: estimator -> ``h1_readout`` of one reach model at one budget (or the
+    Qini), with the primary estimator under ``primary``. Section 2 labels a conclusion
+    "not robust" if its direction or significance flips between HT-design and DiM or
+    AIPW-p̂. An H1 readout supports two conclusions (``H1_CONCLUSIONS``): that reach
+    reproduces part of ITT*'s value (the share's CI against 0, compared only when every
+    estimator's ratio is stable, since an unstable ratio is not reported) and whether reach
+    falls short of ITT* (the CI of the paired difference reach − ITT* against 0, always
+    compared). The label is "robust" only if both keep their CI sign under every
+    estimator. (Corrected after the Day 4 results: the first version compared the share
+    alone, which a share between 85% and 100% passes whatever the shortfall does.)
+    """
+    quantities = ["paired_difference_reach_minus_itt"]
+    if all(r["stable"] for r in readouts.values()):
+        quantities.insert(0, "share")
+    signs = {q: {e: ci_sign(r[q]["ci95"]) for e, r in readouts.items()} for q in quantities}
+    flips = [
+        {"quantity": q, "estimator": e, "ci_sign": s[e], "primary_ci_sign": s[primary]}
+        for q, s in signs.items()
+        for e in s
+        if e != primary and s[e] != s[primary]
+    ]
+    return {
+        "compared": quantities,
+        "ci_sign_by_estimator": signs,
+        "flips": flips,
+        "label": "not robust" if flips else "robust",
+    }
+
+
+def h2_cell_spec(r_values=(1, 5, 20)) -> dict[str, tuple[str, str, int]]:
+    """The ten cells that decide whether G(10%) is robust (Amendment 1, A3).
+
+    Cell name -> (estimator, set group, r). HT-design R2(a) ('ht'), HT-design R2(c) ('htc')
+    and AIPW-p̂ ('aipw') at r = 1, 5 and 20, and DiM ('dim') at r = 1 only. The r = 1 cells
+    use the primary sets, planned with ê ('be'); the others use the sets planned with the
+    R2 cost model e_r ('br{r}').
+    """
+    spec = {}
+    for est in ("ht", "htc", "aipw"):
+        for r in r_values:
+            spec[f"{est}_r{r}"] = (est, "be" if r == 1 else f"br{r}", r)
+    spec["dim_r1"] = ("dim", "be", 1)
+    return spec
+
+
+H2_CELLS = h2_cell_spec()
+
+
+def outside_clip(p: np.ndarray, clip) -> float:
+    """Share of propensities outside the clip interval, i.e. changed by the clip."""
+    p = np.asarray(p, dtype=np.float64)
+    return float(np.mean((p < clip[0]) | (p > clip[1]))) if p.size else 0.0
+
+
 def crossing_point(points: dict) -> float | None:
     """The r at which a point estimate first changes sign, linear in log r between
     adjacent grid values (A3); None without a sign change."""

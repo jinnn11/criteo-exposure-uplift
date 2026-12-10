@@ -1,7 +1,8 @@
 """The evaluation engine (ceu.evaluation) against direct computations on small toys:
 prefix sums, cut points, HT-design metrics against ceu.policy_eval, the non-visitor
 weight r against duplicating rows, AIPW-p̂ terms, Fernández-Loría et al.'s estimator, and
-the pre-registered decision rules."""
+the pre-registered decision rules: the ten H2 cells of A3, the H2 readings and the H1
+robustness label of section 2."""
 
 import math
 
@@ -338,6 +339,86 @@ def test_h2_rule_readings_in_their_written_order():
     d = E.h2_decision(weak, "ht_r1", {1: 0.3, 5: 0.2, 20: 0.1})
     assert d["reading"] == "not_robust" and d["failing_cells"] == ["aipw_r5"]
     assert d["crossing_r"] is None
+
+
+def test_h2_cell_spec_is_the_list_of_amendment_1_a3():
+    # A3: HT-design R2(a), HT-design R2(c) and AIPW-p̂ at r = 1, 5 and 20, and DiM at r = 1;
+    # the r = 1 cells use the primary sets (planned with ê), the others the e_r sets.
+    assert E.H2_CELLS == {
+        "ht_r1": ("ht", "be", 1),
+        "ht_r5": ("ht", "br5", 5),
+        "ht_r20": ("ht", "br20", 20),
+        "htc_r1": ("htc", "be", 1),
+        "htc_r5": ("htc", "br5", 5),
+        "htc_r20": ("htc", "br20", 20),
+        "aipw_r1": ("aipw", "be", 1),
+        "aipw_r5": ("aipw", "br5", 5),
+        "aipw_r20": ("aipw", "br20", 20),
+        "dim_r1": ("dim", "be", 1),
+    }
+    assert list(E.H2_CELLS) == CELLS  # the order the report prints
+    for name, (est, group, r) in E.H2_CELLS.items():
+        assert name == f"{est}_r{r}"
+        assert group == ("be" if r == 1 else f"br{r}")
+    assert [r for est, _, r in E.H2_CELLS.values() if est == "dim"] == [1]
+
+
+def _readout(share, diff, stable=True):
+    denom = _cell(1.0, 2.0) if stable else _cell(-0.5, 2.0)
+    return E.h1_readout(share, denom, diff)
+
+
+def test_h1_label_is_not_robust_when_the_shortfall_flips():
+    # Every share is stable and lies above 0, but reach − ITT* lies below 0 under HT-design
+    # and AIPW-p̂ and includes 0 under DiM: the shortfall flips, so the label must fail.
+    readouts = {
+        "ht": _readout(_cell(0.81, 0.87), _cell(-1.48, -0.98)),
+        "dim": _readout(_cell(0.96, 1.06), _cell(-0.23, 0.29)),
+        "aipw": _readout(_cell(0.83, 0.90), _cell(-0.90, -0.50)),
+    }
+    lab = E.h1_robustness(readouts)
+    assert lab["label"] == "not robust"
+    assert lab["compared"] == ["share", "paired_difference_reach_minus_itt"]
+    assert lab["ci_sign_by_estimator"]["share"] == {"ht": 1, "dim": 1, "aipw": 1}
+    assert lab["flips"] == [
+        {
+            "quantity": "paired_difference_reach_minus_itt",
+            "estimator": "dim",
+            "ci_sign": 0,
+            "primary_ci_sign": -1,
+        }
+    ]
+    # The first version compared the share alone and would have called this robust.
+    assert len(set(lab["ci_sign_by_estimator"]["share"].values())) == 1
+
+
+def test_h1_label_is_robust_when_both_conclusions_hold_everywhere():
+    same = {e: _readout(_cell(0.9, 1.1), _cell(-0.1, 0.1)) for e in ("ht", "dim", "aipw")}
+    assert E.h1_robustness(same)["label"] == "robust"
+    short = {e: _readout(_cell(0.6, 0.8), _cell(-0.9, -0.2)) for e in ("ht", "dim", "aipw")}
+    lab = E.h1_robustness(short)
+    assert lab["label"] == "robust" and lab["flips"] == []
+    # A share that loses significance under one estimator also fails the label.
+    weak = dict(short, aipw=_readout(_cell(-0.1, 0.8), _cell(-0.9, -0.2)))
+    lab = E.h1_robustness(weak)
+    assert lab["label"] == "not robust" and lab["flips"][0]["quantity"] == "share"
+
+
+def test_h1_label_compares_only_the_difference_when_a_ratio_is_unstable():
+    readouts = {
+        "ht": _readout(_cell(0.6, 0.8), _cell(-0.9, -0.2)),
+        "dim": _readout(_cell(-3.0, 4.0), _cell(-0.8, -0.1), stable=False),
+        "aipw": _readout(_cell(0.5, 0.9), _cell(-0.7, -0.3)),
+    }
+    lab = E.h1_robustness(readouts)
+    assert lab["compared"] == ["paired_difference_reach_minus_itt"]
+    assert lab["label"] == "robust"
+
+
+def test_outside_clip_counts_both_ends():
+    p = np.array([0.70, 0.75, 0.80, 0.95, 0.96, 0.99])
+    assert E.outside_clip(p, CLIP) == 0.5
+    assert E.outside_clip(np.array([]), CLIP) == 0.0
 
 
 def test_h1_ratio_stability_and_smaller_share_quote():

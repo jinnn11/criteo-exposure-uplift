@@ -49,7 +49,7 @@ from ceu import learners as L
 from ceu.audit import auc_delong, log_loss
 from ceu.config import RESULTS, ROOT, load_config, path, set_thread_caps
 from ceu.data import FEATURES, parquet_path
-from ceu.effects import downsampled_to_original
+from ceu.effects import corrected_propensity, downsampled_to_original
 from ceu.io import read_json, write_json
 from ceu.nuisance import crossfit_lgb
 from ceu.policy_eval import policy_order
@@ -693,7 +693,7 @@ def stage_aggregate(cfg) -> None:
     sc = read_scores()
     write_json(build_boot(P, B, meta, cfg, fp, reps), RESULTS / "bootstrap_ci.json")
     h1 = build_h1(P, B, meta, cfg, sc)
-    h2 = build_h2(P, B, meta, cfg)
+    h2 = build_h2(P, B, meta, cfg, sc)
     headline = {
         "description": "Primary readouts of H1 and H2 on the evaluation set (PREREGISTRATION.md, "
         "section 3; Amendment 1, A3), with 95% paired Poisson-bootstrap intervals. Policy values "
@@ -822,25 +822,13 @@ def build_h1(P, B, meta, cfg, sc) -> dict:
             )
         res["quoted"] = {k: E.h1_quote(res[k]) for k in ("R_10", "R_Q")}
         by_est[e] = res
-    # Robustness label (section 2): the readout's direction or significance must not flip
-    # between HT-design and DiM or AIPW-p̂. The share is compared when all three estimators
-    # report it; otherwise the paired difference (ratio stability rule).
-    robust = {}
-    for k in ("R_10", "R_Q"):
-        robust[k] = {}
-        for pid in reach:
-            rd = {e: by_est[e][k][pid] for e in by_est}
-            what = (
-                "share"
-                if all(x["stable"] for x in rd.values())
-                else "paired_difference_reach_minus_itt"
-            )
-            signs = {e: E.ci_sign(x[what]["ci95"]) for e, x in rd.items()}
-            robust[k][pid] = {
-                "compared": what,
-                "ci_sign_by_estimator": signs,
-                "label": "robust" if len(set(signs.values())) == 1 else "not robust",
-            }
+    # Robustness label (section 2): neither conclusion of a readout (the share against 0,
+    # and the paired difference reach − ITT* against 0) may flip in direction or
+    # significance between HT-design and DiM or AIPW-p̂ (ceu.evaluation.h1_robustness).
+    robust = {
+        k: {pid: E.h1_robustness({e: by_est[e][k][pid] for e in by_est}) for pid in reach}
+        for k in ("R_10", "R_Q")
+    }
     values = {
         pid: {
             f"value_{u0:g}": both(P, B, curve_at, pid, "ht", i0),
@@ -858,6 +846,13 @@ def build_h1(P, B, meta, cfg, sc) -> dict:
         "primary_estimator": "ht",
         "by_estimator": by_est,
         "robustness": robust,
+        "robustness_rule": "PREREGISTRATION.md, section 2: a conclusion whose direction or "
+        "significance flips between HT-design and DiM or AIPW-p̂ is 'not robust'. Compared per "
+        "readout (ceu.evaluation.h1_robustness): "
+        + "; ".join(E.H1_CONCLUSIONS.values())
+        + ". The share is compared only when every estimator's ratio is stable. Corrected after "
+        "the Day 4 results, when the first version compared the share alone "
+        "(docs/decisions.md, review fixes after Day 4).",
         "values_ht": values,
         "random_value_ht": both(P, B, pop_value, 1, "ht", u0),
         "curve": r_curve(P, B, itt, reach, b["user_fractions"]),
@@ -894,7 +889,51 @@ def h2_cell(P, B, tau, itt, e, g, r, i) -> dict:
     }
 
 
-def build_h2(P, B, meta, cfg) -> dict:
+def clip_record(p: np.ndarray, clip) -> dict:
+    """How many of these propensities the clip changes, and their range before clipping."""
+    return {
+        "users": int(p.size),
+        "clipped_users": int(((p < clip[0]) | (p > clip[1])).sum()),
+        "clip_rate": E.outside_clip(p, clip),
+        "min": float(p.min()),
+        "max": float(p.max()),
+    }
+
+
+def r2c_clip_rates(sc: dict, meta: dict, cfg) -> dict:
+    """Score-only: the share of users whose R2(c) propensity the clip changes, at each r,
+    over the evaluation set and on ITT*'s and τc*'s sets at the primary exposure budget
+    (the sets of the H2 cells: planned with ê at r = 1, with e_r otherwise)."""
+    clip = tuple(cfg["propensity_clip"])
+    b = cfg["budgets"]
+    i0 = b["exposure_fractions"].index(b["primary_exposure_fraction"])
+    ps = meta["policies"]
+    orders = {
+        pid: policy_order(sc[L.POLICY_COLUMNS[pid]], sc["tie_key"])
+        for pid in (ps["itt"], ps["tau"])
+    }
+    out = {}
+    for r in meta["r_grid"]:
+        pc = corrected_propensity(sc["p_nv"], sc["mu0"], sc["mu1"], r, (0.0, 1.0))
+        g = "be" if r == 1 else f"br{r:g}"
+        rec = {"sets": g, "all_users": clip_record(pc, clip)}
+        for role in ("itt", "tau"):
+            pid = ps[role]
+            k = int(meta["cuts"][pid][g][i0])
+            rec[f"{role}_star_set"] = {"policy": pid, **clip_record(pc[orders[pid][:k]], clip)}
+        out[f"{r:g}"] = rec
+    return {
+        "description": "Share of users whose R2(c)-corrected propensity (p_nv's odds times "
+        "(1 - mu_0,r)/(1 - mu_1,r), training outcome models) lies outside the clip interval "
+        "and is changed by the clip; over the evaluation set and on ITT*'s and tau_c*'s sets "
+        "at the primary exposure budget (planned with e at r = 1, with e_r otherwise). "
+        "Uses scores only, no outcome.",
+        "clip": list(clip),
+        "by_r": out,
+    }
+
+
+def build_h2(P, B, meta, cfg, sc) -> dict:
     """H2: G(10%), the ten rule cells (A3), the decision, the budget curve and comparisons."""
     b = cfg["budgets"]
     efr = b["exposure_fractions"]
@@ -903,19 +942,7 @@ def build_h2(P, B, meta, cfg) -> dict:
     i0 = bi[b0]
     ps = meta["policies"]
     itt, tau = ps["itt"], ps["tau"]
-    spec = {
-        "ht_r1": ("ht", "be", 1),
-        "ht_r5": ("ht", "br5", 5),
-        "ht_r20": ("ht", "br20", 20),
-        "htc_r1": ("htc", "be", 1),
-        "htc_r5": ("htc", "br5", 5),
-        "htc_r20": ("htc", "br20", 20),
-        "aipw_r1": ("aipw", "be", 1),
-        "aipw_r5": ("aipw", "br5", 5),
-        "aipw_r20": ("aipw", "br20", 20),
-        "dim_r1": ("dim", "be", 1),
-    }
-    cells = {k: h2_cell(P, B, tau, itt, e, g, r, i0) for k, (e, g, r) in spec.items()}
+    cells = {k: h2_cell(P, B, tau, itt, e, g, r, i0) for k, (e, g, r) in E.H2_CELLS.items()}
     ht_by_r = {1: cells["ht_r1"]["G"]["point"]}
     for r in meta["r_grid"]:
         if r != 1:
@@ -958,7 +985,13 @@ def build_h2(P, B, meta, cfg) -> dict:
         "budget": b0,
         "primary": {**cells["ht_r1"], "sets_detail_ht": detail},
         "cells": cells,
+        "cell_spec": {
+            "description": "Amendment 1, A3: cell -> [estimator, set group, r]; 'be' = sets "
+            "planned with e (primary), 'br{r}' = sets planned with the R2 cost model e_r",
+            "cells": {k: list(v) for k, v in E.H2_CELLS.items()},
+        },
         "decision": decision,
+        "r2c_clip_rates": r2c_clip_rates(sc, meta, cfg),
         "curve_ht_r1": curve,
         "comparison_ht_r1": comparison,
         "vpe_minus_itt_star_ht_r1": {
