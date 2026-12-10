@@ -250,3 +250,18 @@ def fit_logistic_deciles(codes: np.ndarray, sizes: list[int], label: np.ndarray)
 
 def predict_logistic_deciles(model, codes: np.ndarray, sizes: list[int]) -> np.ndarray:
     return model.predict_proba(_onehot(codes, sizes))[:, 1]
+
+
+def predict_logistic_saved(npz_path, x64: np.ndarray, feature_names: list[str]) -> np.ndarray:
+    """Predictions of the saved decile-dummy logistic model (``data/models/p_nv_logit.npz``).
+
+    ``x64`` holds the exact float64 features in ``feature_names`` order; the bins are the
+    ones learned on the fit rows and stored with the coefficients.
+    """
+    z = np.load(npz_path)
+    specs = [{"edges": z[f"edges_{f}"], "heavy": z[f"heavy_{f}"]} for f in feature_names]
+    codes, sizes = apply_decile_bins(x64, specs)
+    if list(sizes) != [int(s) for s in z["sizes"]]:
+        raise ValueError("bin code space differs from the saved model's")
+    logit = _onehot(codes, sizes) @ z["coef"] + float(np.ravel(z["intercept"])[0])
+    return 1.0 / (1.0 + np.exp(-logit))
