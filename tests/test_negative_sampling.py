@@ -99,10 +99,23 @@ def test_ht_design_target_and_the_exact_r2c_correction(q):
 
 
 def test_odds_ratio_gap_for_a_homogeneous_population():
-    # One stratum, visit rates 4% vs 5% and 2% vs 2.5%: HT-design reads the odds ratio.
+    # One stratum, 85% treated, visit rates 4% vs 5% and 2% vs 2.5%, every 10th non-visitor
+    # kept in both arms. HT-design with the true non-visitor propensity reads the odds
+    # ratio; the R2(c) correction at r = 1/q = 10 recovers the risk ratio.
+    q, n_t, n_c = 0.1, 850_000, 150_000
     for v0, v1, gap in ((0.04, 0.05, 0.0132), (0.02, 0.025, 0.0064)):
-        odds_ratio = (v1 / (1 - v1)) / (v0 / (1 - v0))
-        assert odds_ratio - v1 / v0 == pytest.approx(gap, abs=5e-5)
+        t = np.r_[np.ones(n_t), np.zeros(n_c)].astype(np.int8)
+        y = np.r_[np.arange(n_t) < v1 * n_t, np.arange(n_c) < v0 * n_c].astype(np.int8)
+        keep = (y == 1) | (np.arange(t.size) % 10 == 0)
+        t, y = t[keep], y[keep]
+        assert (y[t == 0] == 0).sum() == q * (1 - v0) * n_c  # exactly 1 in 10 kept
+        p_nv = np.full(t.size, t[y == 0].mean())
+        w = R.ht_weights(t, p_nv)
+        ratio = (w * t * y).sum() / (w * (1 - t) * y).sum()
+        assert ratio - v1 / v0 == pytest.approx(gap, abs=5e-5)
+        mu1, mu0 = np.full(t.size, y[t == 1].mean()), np.full(t.size, y[t == 0].mean())
+        w = R.ht_weights(t, E.corrected_propensity(p_nv, mu0, mu1, 1 / q, NO_CLIP))
+        assert (w * t * y).sum() / (w * (1 - t) * y).sum() == pytest.approx(v1 / v0, rel=1e-9)
 
 
 def test_sampled_ht_design_matches_its_analytic_target_and_the_correction_the_truth():
@@ -237,3 +250,46 @@ def test_r2_rescoring_recovers_the_original_visit_rates_and_reach():
     true_e = s["e"][rel.k, rel.a]
     assert np.abs(e_hat - true_e).sum() / true_e.sum() < 0.05
     assert e_hat.mean() == pytest.approx(true_e.mean(), rel=0.02)
+
+
+def _unequal(q=0.1, K=3, seed=7, z=31.7):
+    return S.calibrate_unequal(S.make_design(K, seed), q, TARGETS, z, 13_979_592)
+
+
+def test_unequal_arms_calibration_hits_the_marginals_and_the_z_target():
+    d, par, info = _unequal()
+    assert info["max_abs_logit_residual"] < 1e-6
+    assert info["z_achieved_x_test_nonvisitors"] == pytest.approx(31.7, rel=1e-4)
+    assert d.rebalance == "pooled"
+    assert np.ptp(d.pi) > 0.005  # tests enter at different arm ratios
+    ex = S.expected_release(d, par, 0.1, S.n_orig_for_release(d, par, 0.1, 13_979_592))
+    marg = S.release_marginals(ex["release"])
+    for k, v in TARGETS.items():
+        assert marg[k] == pytest.approx(v, rel=1e-6), k
+
+
+def test_pooled_rebalancing_sets_the_overall_share_but_not_each_test():
+    d, par, _ = _unequal()
+    n_orig = S.n_orig_for_release(d, par, 0.1, 300_000)
+    rel = S.sample_release(d, par, 0.1, n_orig, np.random.default_rng(3), features=False)
+    assert rel.t.mean() == pytest.approx(0.85, abs=1e-5)
+    shares = [rel.t[rel.k == k].mean() for k in range(d.K)]
+    assert max(shares) - min(shares) > 0.005
+
+
+def test_unequal_arms_correction_at_the_true_rate_recovers_the_truth():
+    d, par, _ = _unequal()
+    n_orig = S.n_orig_for_release(d, par, 0.1, 300_000)
+    tr = S.truth(d, par, 0.1, n_orig)
+    rng = np.random.default_rng(5)
+    plain, corrected = [], []
+    for _ in range(25):
+        rel = S.sample_release(d, par, 0.1, n_orig, rng, features=False)
+        o = S.oracle_nuisances(rel)
+        plain.append(_ht(rel, o["p_nv"]))
+        pc = E.corrected_propensity(o["p_nv"], o["mu0"], o["mu1"], 1 / rel.q_k[rel.k], NO_CLIP)
+        corrected.append(_ht(rel, pc))
+    gap, se = _mc(plain, tr["expected_ht_design_oracle_rel"])
+    assert gap < 3 * se
+    gap, se = _mc(corrected, tr["rel_lift"])
+    assert gap < 3 * se

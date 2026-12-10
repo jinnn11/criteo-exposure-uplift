@@ -25,11 +25,21 @@ weighted by the users they keep after re-balancing (before negative sampling),
 W_k = N_k (pi_k rho_k + (1 - pi_k) sigma_k), with rho_k, sigma_k the arm retention
 factors of re-balancing. No estimator can recover the original test weights, which
 are not released.
+
+Two release designs share this code (``Design.rebalance``):
+- ``"test"`` (the main grid): every test is re-balanced to exactly 85% treated, so
+  design-level imbalance among non-visitors comes only from how re-balancing interacts
+  with test-level effects;
+- ``"pooled"`` (the second calibration, ``unequal_arms``): tests enter at slightly
+  different arm ratios that rise with their baseline visit rate, and only the pooled
+  release is brought to 85% treated. The spread of the arm ratios is calibrated so the
+  test-encoding feature's expected non-visitor gap matches a target z
+  (``calibrate_unequal``).
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 from scipy import optimize
@@ -68,6 +78,7 @@ class Design:
     code: np.ndarray  # position of each test on x_test
     beta_a: float = 0.6  # baseline visit logit per activity level
     delta_a: float = 0.1  # effect logit per activity level
+    rebalance: str = "test"  # "test": each test to 85% treated; "pooled": the release only
 
 
 @dataclass(frozen=True)
@@ -97,6 +108,21 @@ def make_design(K: int, seed: int, pi_range=(0.82, 0.88), m_range=(0.5, 2.0)) ->
         d_k=rng.normal(0, 0.3, K),
         code=rng.permutation(K),
     )
+
+
+def unequal_arms(design: Design, s: float) -> Design:
+    """The second-calibration design: unequal arm ratios by test, pooled re-balancing.
+
+    logit(pi_k) = logit(0.85) + s z_k, with z_k the test's standardized baseline-visit
+    shift b_k, so tests whose users visit more often hold more treated users (on the
+    released file, treated non-visitors have the higher prognostic score). Tests sit on
+    x_test in the order of b_k, so x_test carries the design imbalance with one sign.
+    Every other parameter is the main design's.
+    """
+    z = (design.b_k - design.b_k.mean()) / design.b_k.std()
+    pi = _sigmoid(_logit(TARGET_SHARE) + s * z)
+    code = np.argsort(np.argsort(design.b_k))
+    return replace(design, pi=pi, code=code, rebalance="pooled")
 
 
 def q_tests(design: Design, q: float) -> np.ndarray:
@@ -152,6 +178,8 @@ def expected_release(
     samp = orig * np.where(CELL_Y == 0, qk[:, None, None], 1.0)
     n_t = samp[..., CELL_T == 1].sum(axis=(1, 2))
     n_c = samp[..., CELL_T == 0].sum(axis=(1, 2))
+    if design.rebalance == "pooled":  # one pair of retention factors for every test
+        n_t, n_c = np.full(design.K, n_t.sum()), np.full(design.K, n_c.sum())
     rho, sigma = _rebalance_factors(n_t, n_c)
     if not rebalance:
         rho, sigma = np.ones_like(rho), np.ones_like(sigma)
@@ -202,6 +230,49 @@ def calibrate(design: Design, q: float, targets: dict[str, float]) -> tuple[Para
     par = Params(*best.x)
     got = release_marginals(expected_release(design, par, q)["release"])
     return par, {"max_abs_logit_residual": float(np.abs(best.fun).max()), "achieved": got}
+
+
+def calibrate_unequal(
+    base: Design, q: float, targets: dict[str, float], z_target: float, n_release: float
+) -> tuple[Design, Params, dict]:
+    """Second calibration: the four marginals plus the design imbalance.
+
+    Solves for (beta0, gamma0, delta0, gamma_a, s) of ``unequal_arms(base, s)`` so the
+    expected release matches the released marginals and the expected non-visitor z of
+    x_test at ``n_release`` rows equals ``z_target``.
+    """
+    tgt = np.array([targets[k] for k in TARGET_KEYS])
+    par0, _ = calibrate(base, q, targets)
+
+    def build(z) -> tuple[Design, Params]:
+        return unequal_arms(base, z[4]), Params(*z[:4])
+
+    def z_nonvisitors(d: Design, par: Params) -> float:
+        n_orig = n_orig_for_release(d, par, q, n_release)
+        return expected_balance(d, par, q, n_orig)["x_test"]["nonvisitors"]["z"]
+
+    def resid(z):
+        d, par = build(z)
+        got = release_marginals(expected_release(d, par, q)["release"])
+        r = _logit(np.array([got[k] for k in TARGET_KEYS])) - _logit(tgt)
+        return np.append(r, (z_nonvisitors(d, par) - z_target) / z_target)
+
+    z0 = np.array([par0.beta0, par0.gamma0, par0.delta0, par0.gamma_a, 0.02])
+    sol = optimize.least_squares(resid, z0, xtol=1e-14, ftol=1e-14, gtol=1e-14, max_nfev=4000)
+    d, par = build(sol.x)
+    got = release_marginals(expected_release(d, par, q)["release"])
+    return (
+        d,
+        par,
+        {
+            "max_abs_logit_residual": float(np.abs(sol.fun[:4]).max()),
+            "achieved": got,
+            "arm_ratio_spread_s": float(sol.x[4]),
+            "z_target_x_test_nonvisitors": float(z_target),
+            "z_achieved_x_test_nonvisitors": float(z_nonvisitors(d, par)),
+            "pi_k": d.pi.tolist(),
+        },
+    )
 
 
 def truth(design: Design, par: Params, q: float, n_orig: float) -> dict:
@@ -290,6 +361,21 @@ def n_orig_for_release(design: Design, par: Params, q: float, n_release: int) ->
     return n_release / per_unit
 
 
+def _rebalance_pooled(counts: np.ndarray, rng: np.random.Generator) -> None:
+    """Bring the whole release to 85% treated by dropping rows uniformly from one arm."""
+    tr = counts[..., CELL_T == 1]
+    co = counts[..., CELL_T == 0]
+    n_t, n_c = tr.sum(), co.sum()
+    if n_t > TARGET_SHARE / (1 - TARGET_SHARE) * n_c:
+        keep = int(round(TARGET_SHARE / (1 - TARGET_SHARE) * n_c))
+        kept = rng.multivariate_hypergeometric(tr.ravel(), keep, method="marginals")
+        counts[..., CELL_T == 1] = kept.reshape(tr.shape)
+    else:
+        keep = int(round((1 - TARGET_SHARE) / TARGET_SHARE * n_t))
+        kept = rng.multivariate_hypergeometric(co.ravel(), keep, method="marginals")
+        counts[..., CELL_T == 0] = kept.reshape(co.shape)
+
+
 @dataclass
 class Release:
     k: np.ndarray  # test (int8)
@@ -322,7 +408,9 @@ def sample_release(
         counts[k] = rng.multinomial(n_k[k], pk / pk.sum()).reshape(LEVELS, 6)
     y0 = CELL_Y == 0
     counts[..., y0] = rng.binomial(counts[..., y0], qk[:, None, None])
-    for k in range(design.K if rebalance else 0):
+    if rebalance and design.rebalance == "pooled":
+        _rebalance_pooled(counts, rng)
+    for k in range(design.K if rebalance and design.rebalance == "test" else 0):
         tr = counts[k][:, CELL_T == 1]
         co = counts[k][:, CELL_T == 0]
         n_t, n_c = tr.sum(), co.sum()
