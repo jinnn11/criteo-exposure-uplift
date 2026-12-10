@@ -2,7 +2,7 @@
 # Who actually sees the ad? Exposure-aware uplift targeting and a randomization audit on Criteo's 14M-user ad experiment
 <!-- END GENERATED: title -->
 
-**Status: in progress.** A draft of the results is in [`RESULTS.md`](RESULTS.md), generated from `results/*.json` by `scripts/make_report.py`; the robustness checks and figures are still to come. No result number in this file or in the reports, and no dataset number in this file, is typed by hand: each sits in a generated section that `scripts/make_report.py` writes from `results/*.json`.
+**Status: in progress.** A draft of the results is in [`RESULTS.md`](RESULTS.md), generated from `results/*.json` by `scripts/make_report.py`; the robustness checks are in [`results/robustness/`](results/robustness/) (one-table summary: [`summary.md`](results/robustness/summary.md)), the figures in [`figures/`](figures/) and a static budget planner in [`docs/`](docs/); their write-up in this README and in `RESULTS.md` is still to come. No result number in this file or in the reports, and no dataset number in this file, is typed by hand: each sits in a generated section that `scripts/make_report.py` writes from `results/*.json`.
 
 ## What this project asks
 
@@ -26,6 +26,10 @@ make data      # download from Criteo's Hugging Face copy, SHA-256 check, Parque
 make audit     # Result 0 audit on the released file
 make train     # split, nuisance models, learners, selection on the validation fold, evaluation scores
 make evaluate  # H1, H2, R2 and S3 on the evaluation set with a 2,000-replicate paired bootstrap
+make robust-r6 # R6: two extra split seeds
+make robust    # R1, R3, R5, R7-R9, S4 and the robustness summary table
+make figures   # figures/*.png and .pdf, and the 1200x630 thumbnail
+make demo      # docs/data/curves.json for the budget planner (open docs/index.html via a local server)
 make report    # generated sections of DATA.md, RESULTS.md and README.md from results/*.json
 make test      # unit tests on synthetic data
 ```
