@@ -10,7 +10,7 @@ export MKL_NUM_THREADS := $(THREADS)
 export VECLIB_MAXIMUM_THREADS := $(THREADS)
 export NUMEXPR_NUM_THREADS := $(THREADS)
 
-.PHONY: help setup data audit audit-file sim train fit select score evaluate figures report test test-slow lint format
+.PHONY: help setup data audit audit-file sim train fit select score evaluate robust robust-r6 figures demo report all test test-slow lint format
 
 help:
 	@echo "make setup      uv sync (Python 3.12, locked dependencies)"
@@ -24,12 +24,15 @@ help:
 	@echo "make score      score the evaluation set once (data/scores/eval_scores.parquet)"
 	@echo "make evaluate   H1, H2, R2 and S3 on the evaluation set, 2,000 paired bootstrap replicates"
 	@echo "                (results/headline.json, bootstrap_ci.json, r2.json, replication_fl.json)"
-	@echo "make figures    figures from results/*.json (figures/audit.png)"
+	@echo "make robust-r6  R6: two extra split seeds, refitting the headline models (~20 min)"
+	@echo "make robust     R1, R3, R5, R7-R9, S4 and the summary table (results/robustness/); cached sums"
+	@echo "make figures    figures from results/*.json (audit, overview, reach_share, per_exposure, thumbnail)"
+	@echo "make demo       docs/data/curves.json for the budget planner in docs/"
 	@echo "make report     generated sections of DATA.md, RESULTS.md and README.md from results/*.json"
 	@echo "make test       unit tests on synthetic data (pytest -m 'not slow')"
 	@echo "make test-slow  tests that need the downloaded data"
 	@echo "make lint       ruff check + format check"
-	@echo "Planned: robust, demo, all"
+	@echo "make all        audit, train, evaluate, robust-r6, robust, figures, demo, report"
 
 setup:
 	$(UV) sync
@@ -72,8 +75,27 @@ evaluate:
 	$(PY) scripts/05_evaluate.py --stage sums
 	$(PY) scripts/05_evaluate.py --stage aggregate
 
+robust:
+	$(PY) scripts/06_robustness.py --part nuisances
+	$(PY) scripts/06_robustness.py --part sums --pass full
+	$(PY) scripts/06_robustness.py --part sums --pass cluster
+	$(PY) scripts/06_robustness.py --part sums --pass dedup
+	$(PY) scripts/06_robustness.py --part aggregate
+	$(PY) scripts/06_robustness.py --part r9
+	$(PY) scripts/06_robustness.py --part summary
+
+robust-r6:
+	$(PY) scripts/06b_split_seeds.py --seed-index 1
+	$(PY) scripts/06b_split_seeds.py --seed-index 2
+
 figures:
 	$(PY) scripts/08_figures.py
+
+demo:
+	$(PY) scripts/06_robustness.py --part sums --pass demo
+	$(PY) scripts/09_export_demo.py
+
+all: audit train evaluate robust-r6 robust figures demo report
 
 report:
 	$(PY) scripts/make_report.py
