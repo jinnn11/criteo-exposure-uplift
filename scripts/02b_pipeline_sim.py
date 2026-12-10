@@ -339,7 +339,7 @@ DESIGN_NOTES = {
     "nonvisitor_z_mean: unweighted z among non-visitors on the sampled releases (the "
     "balance check with a constant propensity), mean over replications",
     "cache": "each replication is cached under a fingerprint of its settings and of the "
-    "code that computes it (ceu.sim_run.code_sha256); see each cell's code_sha256",
+    "code that computes it (ceu.sim_run.code_sha256); design.code_sha256 is the code hash",
 }
 
 
@@ -373,8 +373,9 @@ def aggregate(variant: str, reps: dict, n_release: int, z_target: float | None) 
         "largest non-visitor |z| among the 12 features)",
     }
     return {
-        "label": "Second calibration of the release-pipeline simulation: design-level "
-        "imbalance as strong as the released file's. Every number here is simulated.",
+        "label": "Second calibration of the release-pipeline simulation: one feature's "
+        "design-level imbalance among non-visitors as strong as the released file's largest. "
+        "Every number here is simulated.",
         "design": design,
         "cells": aggregate_cells(variant, reps, n_release),
     }

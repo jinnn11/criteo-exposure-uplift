@@ -2,16 +2,16 @@
   "label": "Simulation of the documented release pipeline with a known truth. Every number here is simulated; none is a property of the released file.",
   "_meta": {
     "label": {
-      "written_utc": "2026-12-10T04:16:50Z"
+      "written_utc": "2026-12-10T07:22:30Z"
     },
     "design": {
-      "written_utc": "2026-12-10T04:16:50Z"
+      "written_utc": "2026-12-10T07:22:30Z"
     },
     "cells": {
-      "written_utc": "2026-12-10T04:16:50Z"
+      "written_utc": "2026-12-10T07:22:30Z"
     },
     "unequal_arms": {
-      "written_utc": "2026-12-10T05:47:57Z"
+      "written_utc": "2026-12-10T07:22:37Z"
     }
   },
   "design": {
@@ -39,7 +39,7 @@
     "estimators": "dim, ht_085 (HT with p = 0.85), ht_<model> (HT-design), ht_<model>_r<r> (R2(c) at r), ht_<model>_trueq (corrected at each test's true q), aipw_phat, aipw_085, cupac, lin, poststrat (x_test x x_act decile cells); ht_const* use a constant propensity",
     "F": "(ITT_HT - ITT_aipw_phat) / (ITT_DiM - ITT_aipw_phat); F['true'] uses the true incremental visits per released row",
     "qualitative_pattern": "expected: SMD and z (treated minus control) of x_act and x_test by population, from the expected release at its size (no sampling noise); nonvisitor_z_mean: unweighted z among non-visitors on the sampled releases (the balance check with a constant propensity), mean over replications",
-    "cache": "each replication is cached under a fingerprint of its settings and of the code that computes it (ceu.sim_run.code_sha256); see each cell's code_sha256",
+    "cache": "each replication is cached under a fingerprint of its settings and of the code that computes it (ceu.sim_run.code_sha256); design.code_sha256 is the code hash",
     "release": "every test re-balanced to exactly 85% treated after negative sampling"
   },
   "cells": [
@@ -8400,7 +8400,7 @@
     }
   ],
   "unequal_arms": {
-    "label": "Second calibration of the release-pipeline simulation: design-level imbalance as strong as the released file's. Every number here is simulated.",
+    "label": "Second calibration of the release-pipeline simulation: one feature's design-level imbalance among non-visitors as strong as the released file's largest. Every number here is simulated.",
     "design": {
       "q_grid": [
         0.02,
@@ -8426,7 +8426,7 @@
       "estimators": "dim, ht_085 (HT with p = 0.85), ht_<model> (HT-design), ht_<model>_r<r> (R2(c) at r), ht_<model>_trueq (corrected at each test's true q), aipw_phat, aipw_085, cupac, lin, poststrat (x_test x x_act decile cells); ht_const* use a constant propensity",
       "F": "(ITT_HT - ITT_aipw_phat) / (ITT_DiM - ITT_aipw_phat); F['true'] uses the true incremental visits per released row",
       "qualitative_pattern": "expected: SMD and z (treated minus control) of x_act and x_test by population, from the expected release at its size (no sampling noise); nonvisitor_z_mean: unweighted z among non-visitors on the sampled releases (the balance check with a constant propensity), mean over replications",
-      "cache": "each replication is cached under a fingerprint of its settings and of the code that computes it (ceu.sim_run.code_sha256); see each cell's code_sha256",
+      "cache": "each replication is cached under a fingerprint of its settings and of the code that computes it (ceu.sim_run.code_sha256); design.code_sha256 is the code hash",
       "release": "second calibration: tests enter at arm ratios logit(pi_k) = logit(0.85) + s z_k, z_k the test's standardized baseline-visit shift (tests that visit more hold more treated users; x_test orders tests by it); negative sampling as in the main grid; then only the pooled release is re-balanced to 85% treated. s is solved per cell with the four marginals so the expected non-visitor z of x_test equals the target",
       "z_target_x_test_nonvisitors": {
         "value": 31.700352518646685,
