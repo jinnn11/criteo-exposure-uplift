@@ -1,6 +1,6 @@
 # Who actually sees the ad? Exposure-aware uplift targeting and a randomization audit on Criteo's 14M-user ad experiment
 
-**Status: in progress. No results yet.** Headline results will be generated from `results/*.json` by `scripts/make_report.py` once the pipeline has run; no number in this file is typed by hand.
+**Status: in progress.** A draft of the results is in [`RESULTS.md`](RESULTS.md), generated from `results/*.json` by `scripts/make_report.py`; the robustness checks and figures are still to come. No number in this file or in the reports is typed by hand.
 
 ## What this project asks
 
@@ -15,12 +15,13 @@ All results are relative comparisons on Criteo's released (subsampled) data, not
 ## Reproduce
 
 ```bash
-make setup   # uv sync (Python 3.12)
-make data    # download from Criteo's Hugging Face copy, SHA-256 check, Parquet conversion, contract test
-make audit   # Result 0 audit on the released file
-make train   # split, nuisance models, learners, selection on the validation fold, evaluation scores
-make report  # generated sections of DATA.md from results/*.json
-make test    # unit tests on synthetic data
+make setup     # uv sync (Python 3.12)
+make data      # download from Criteo's Hugging Face copy, SHA-256 check, Parquet conversion, contract test
+make audit     # Result 0 audit on the released file
+make train     # split, nuisance models, learners, selection on the validation fold, evaluation scores
+make evaluate  # H1, H2, R2 and S3 on the evaluation set with a 2,000-replicate paired bootstrap
+make report    # generated sections of DATA.md and RESULTS.md from results/*.json
+make test      # unit tests on synthetic data
 ```
 
 ## Data and license

@@ -128,5 +128,219 @@
         "rescore": false
       }
     ]
+  },
+  "evaluation": {
+    "description": "Events of scripts/05_evaluate.py. Each records the commit it ran from (the code paths in 'code_paths' were tracked and unchanged at that commit; git_changed_paths lists other files that differed, such as results written by earlier stages) and the input hashes it verified before running.",
+    "code_paths": [
+      "scripts/05_evaluate.py",
+      "src/ceu/evaluation.py",
+      "src/ceu/policy_eval.py",
+      "src/ceu/effects.py",
+      "src/ceu/nuisance.py",
+      "src/ceu/audit.py",
+      "src/ceu/learners.py",
+      "src/ceu/io.py",
+      "src/ceu/provenance.py",
+      "src/ceu/config.py",
+      "src/ceu/data.py",
+      "src/ceu/splits.py",
+      "configs/default.yaml"
+    ],
+    "events": [
+      {
+        "stage": "check",
+        "started_utc": "2026-12-10T07:55:35Z",
+        "git_head": "e4fcd6b102743ce636bcc24266fbdbbc7520bdf0",
+        "git_dirty": false,
+        "git_changed_paths": [],
+        "inputs": {
+          "eval_scores_sha256": "01f67263ee0188204712a2511a7dd94a9f6033e5f9a5d99ffabe3e69f39b0586",
+          "selection_sha256": "04e4a37028409d6bd373f2bed49317444a9856f4d78c8bb634efa26e1ecd9324",
+          "eval_ids_sha256": "2aa472c83cd51829f80d5ec5b6c394c485cb555ce68e97aebc6eace5a996538e",
+          "split_sha256": "201679a336b577a516a6c0c42cd98b86a2e27eecf7f1e40fcf248dbd5191c93e",
+          "parquet_sha256": "b49838d4abdf2032dfff56c6220f60786f08670857033cf8d1f243be81705a0c",
+          "selection_itt_written_utc": "2026-12-10T02:53:28Z",
+          "selection_tau_written_utc": "2026-12-10T02:54:42Z",
+          "scored_utc": "2026-12-10T03:02:09Z",
+          "order_checked": "selection itt <= selection tau <= scoring (recorded UTC times)"
+        },
+        "finished_utc": "2026-12-10T07:55:35Z"
+      },
+      {
+        "stage": "nuisances",
+        "started_utc": "2026-12-10T07:55:43Z",
+        "git_head": "e4fcd6b102743ce636bcc24266fbdbbc7520bdf0",
+        "git_dirty": true,
+        "git_changed_paths": [
+          "results/manifest.json"
+        ],
+        "inputs": {
+          "eval_scores_sha256": "01f67263ee0188204712a2511a7dd94a9f6033e5f9a5d99ffabe3e69f39b0586",
+          "selection_sha256": "04e4a37028409d6bd373f2bed49317444a9856f4d78c8bb634efa26e1ecd9324",
+          "eval_ids_sha256": "2aa472c83cd51829f80d5ec5b6c394c485cb555ce68e97aebc6eace5a996538e",
+          "split_sha256": "201679a336b577a516a6c0c42cd98b86a2e27eecf7f1e40fcf248dbd5191c93e",
+          "parquet_sha256": "b49838d4abdf2032dfff56c6220f60786f08670857033cf8d1f243be81705a0c",
+          "selection_itt_written_utc": "2026-12-10T02:53:28Z",
+          "selection_tau_written_utc": "2026-12-10T02:54:42Z",
+          "scored_utc": "2026-12-10T03:02:09Z",
+          "order_checked": "selection itt <= selection tau <= scoring (recorded UTC times)"
+        },
+        "finished_utc": "2026-12-10T07:57:05Z",
+        "outputs": [
+          "results/eval_nuisances.json"
+        ],
+        "seconds": 81
+      },
+      {
+        "stage": "sums",
+        "started_utc": "2026-12-10T07:57:41Z",
+        "git_head": "e4fcd6b102743ce636bcc24266fbdbbc7520bdf0",
+        "git_dirty": true,
+        "git_changed_paths": [
+          "results/manifest.json",
+          "results/eval_nuisances.json"
+        ],
+        "inputs": {
+          "eval_scores_sha256": "01f67263ee0188204712a2511a7dd94a9f6033e5f9a5d99ffabe3e69f39b0586",
+          "selection_sha256": "04e4a37028409d6bd373f2bed49317444a9856f4d78c8bb634efa26e1ecd9324",
+          "eval_ids_sha256": "2aa472c83cd51829f80d5ec5b6c394c485cb555ce68e97aebc6eace5a996538e",
+          "split_sha256": "201679a336b577a516a6c0c42cd98b86a2e27eecf7f1e40fcf248dbd5191c93e",
+          "parquet_sha256": "b49838d4abdf2032dfff56c6220f60786f08670857033cf8d1f243be81705a0c",
+          "selection_itt_written_utc": "2026-12-10T02:53:28Z",
+          "selection_tau_written_utc": "2026-12-10T02:54:42Z",
+          "scored_utc": "2026-12-10T03:02:09Z",
+          "order_checked": "selection itt <= selection tau <= scoring (recorded UTC times)"
+        },
+        "finished_utc": "2026-12-10T08:11:18Z",
+        "chunks": [
+          0,
+          80
+        ],
+        "computed": 80,
+        "seconds": 772,
+        "fingerprint": {
+          "eval_scores_sha256": "01f67263ee0188204712a2511a7dd94a9f6033e5f9a5d99ffabe3e69f39b0586",
+          "nuisances_sha256": {
+            "m0": "ca4dde01ec95769979ed5f9d40eda977106fa285b404864ade2915b2d9c00972",
+            "m1": "1dba9bf17367041b7fc711b5dc37d14bb6c71fa6a134b0846fdc89f4d6b3743b",
+            "p_all": "193ef80e711a1df6451425ad7acf1c2cf95c57bba66219d5ed0e8a5a0a865c57",
+            "a_hat": "97d631aebe823bd65efd179a6fb0e083d7e5f866f632ca1310a72275843b353a",
+            "e_minus": "822881128739118984f4437268a95810b9f7cc46a5a97db7f86cb5e01ffc02e1"
+          },
+          "seed": 20261215,
+          "chunk_reps": 25,
+          "reps": 2000,
+          "budgets": {
+            "user_fractions": [
+              0.01,
+              0.02,
+              0.05,
+              0.1,
+              0.2,
+              0.5
+            ],
+            "primary_user_fraction": 0.1,
+            "exposure_fractions": [
+              0.01,
+              0.02,
+              0.05,
+              0.1,
+              0.2,
+              0.5
+            ],
+            "primary_exposure_fraction": 0.1
+          },
+          "r_grid": [
+            1,
+            2,
+            5,
+            10,
+            20
+          ],
+          "clip": [
+            0.75,
+            0.95
+          ],
+          "code_sha256": "b3920b56ed73b927daecbbcd0182744545c77777fb487f43282a11110de0d953"
+        }
+      },
+      {
+        "stage": "aggregate",
+        "started_utc": "2026-12-10T08:11:25Z",
+        "git_head": "6eb82a466d007166560d523a506585d8fb745276",
+        "git_dirty": true,
+        "git_changed_paths": [
+          "README.md",
+          "docs/decisions.md",
+          "results/manifest.json",
+          "src/ceu/results_report.py",
+          "results/eval_nuisances.json"
+        ],
+        "inputs": {
+          "eval_scores_sha256": "01f67263ee0188204712a2511a7dd94a9f6033e5f9a5d99ffabe3e69f39b0586",
+          "selection_sha256": "04e4a37028409d6bd373f2bed49317444a9856f4d78c8bb634efa26e1ecd9324",
+          "eval_ids_sha256": "2aa472c83cd51829f80d5ec5b6c394c485cb555ce68e97aebc6eace5a996538e",
+          "split_sha256": "201679a336b577a516a6c0c42cd98b86a2e27eecf7f1e40fcf248dbd5191c93e",
+          "parquet_sha256": "b49838d4abdf2032dfff56c6220f60786f08670857033cf8d1f243be81705a0c",
+          "selection_itt_written_utc": "2026-12-10T02:53:28Z",
+          "selection_tau_written_utc": "2026-12-10T02:54:42Z",
+          "scored_utc": "2026-12-10T03:02:09Z",
+          "order_checked": "selection itt <= selection tau <= scoring (recorded UTC times)"
+        },
+        "finished_utc": "2026-12-10T08:11:32Z",
+        "outputs": [
+          "results/bootstrap_ci.json",
+          "results/headline.json",
+          "results/r2.json",
+          "results/replication_fl.json"
+        ],
+        "replicates": 2000,
+        "fingerprint": {
+          "eval_scores_sha256": "01f67263ee0188204712a2511a7dd94a9f6033e5f9a5d99ffabe3e69f39b0586",
+          "nuisances_sha256": {
+            "m0": "ca4dde01ec95769979ed5f9d40eda977106fa285b404864ade2915b2d9c00972",
+            "m1": "1dba9bf17367041b7fc711b5dc37d14bb6c71fa6a134b0846fdc89f4d6b3743b",
+            "p_all": "193ef80e711a1df6451425ad7acf1c2cf95c57bba66219d5ed0e8a5a0a865c57",
+            "a_hat": "97d631aebe823bd65efd179a6fb0e083d7e5f866f632ca1310a72275843b353a",
+            "e_minus": "822881128739118984f4437268a95810b9f7cc46a5a97db7f86cb5e01ffc02e1"
+          },
+          "seed": 20261215,
+          "chunk_reps": 25,
+          "reps": 2000,
+          "budgets": {
+            "user_fractions": [
+              0.01,
+              0.02,
+              0.05,
+              0.1,
+              0.2,
+              0.5
+            ],
+            "primary_user_fraction": 0.1,
+            "exposure_fractions": [
+              0.01,
+              0.02,
+              0.05,
+              0.1,
+              0.2,
+              0.5
+            ],
+            "primary_exposure_fraction": 0.1
+          },
+          "r_grid": [
+            1,
+            2,
+            5,
+            10,
+            20
+          ],
+          "clip": [
+            0.75,
+            0.95
+          ],
+          "code_sha256": "b3920b56ed73b927daecbbcd0182744545c77777fb487f43282a11110de0d953"
+        }
+      }
+    ]
   }
 }

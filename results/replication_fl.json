@@ -1,0 +1,274 @@
+{
+  "description": "S3: Fern\u00e1ndez-Lor\u00eda et al.'s values re-computed on this evaluation set with their estimator: V(u) = 1000 u (treated visit rate - control visit rate) among the first max(int(u N), 1) users of the ranking (u = 1%, ..., 100%; ties broken by the shared seeded key), and the Qini beyond random = mean over u of V(u) - u V(1). Their split is a random 30% of users; ours is grouped by feature vector, and our models stop early on the validation fold.",
+  "source": "Fern\u00e1ndez-Lor\u00eda, Hou & Lor\u00eda, When Do Experiments Improve Treatment Prioritization? arXiv:2206.12532 v9, Tables 4 and 8; code github.com/ferlocar/cate-baseline-prioritization (code/empirical/criteo_common.py, uplift_curve)",
+  "tolerance_points": 0.3,
+  "tolerance_note": "planning expectation for a split grouped by feature vector; their published SEs are SEs of differences from their own BATE ranking, not of these values",
+  "replicates": 2000,
+  "n_users": 4198908,
+  "rankings": {
+    "P0": {
+      "name": "random",
+      "top_1": {
+        "point": 0.11366341944830882,
+        "ci95": [
+          0.061743223508646194,
+          0.16594294230596324
+        ],
+        "se": 0.02708375592992953
+      },
+      "top_50": {
+        "point": 5.180823699918145,
+        "ci95": [
+          4.8223012221361055,
+          5.561651397852604
+        ],
+        "se": 0.18808029364187182
+      },
+      "qini": {
+        "point": -0.0442154592345767,
+        "ci95": [
+          -0.1962542644091521,
+          0.10154030876489006
+        ],
+        "se": 0.07564228012345899
+      }
+    },
+    "P1": {
+      "name": "baseline mu0(x)",
+      "top_1": {
+        "point": 0.46068583642256744,
+        "ci95": [
+          0.3259880054722056,
+          0.5911211662748538
+        ],
+        "se": 0.06713585923155937
+      },
+      "top_50": {
+        "point": 10.003852530655791,
+        "ci95": [
+          9.503928902113461,
+          10.528336203894181
+        ],
+        "se": 0.26164398275351003
+      },
+      "qini": {
+        "point": 3.590501883358871,
+        "ci95": [
+          3.3764050303097033,
+          3.796328694653324
+        ],
+        "se": 0.10751526969935493
+      },
+      "published": {
+        "name": "baseline (control-trained)",
+        "top_1": 0.29,
+        "top_50": 10.23,
+        "qini": 3.69
+      },
+      "difference_ours_minus_published": {
+        "top_1": 0.17068583642256746,
+        "top_50": -0.22614746934420893,
+        "qini": -0.09949811664112884
+      },
+      "within_tolerance": {
+        "top_1": true,
+        "top_50": true,
+        "qini": true
+      }
+    },
+    "P2": {
+      "name": "threshold -|mu0(x) - 0.5|",
+      "top_1": {
+        "point": 0.38878757882684245,
+        "ci95": [
+          0.253521375255715,
+          0.5294455608951235
+        ],
+        "se": 0.07061330142075677
+      },
+      "top_50": {
+        "point": 10.003852530655791,
+        "ci95": [
+          9.503928902113461,
+          10.528336203894181
+        ],
+        "se": 0.26164398275351003
+      },
+      "qini": {
+        "point": 3.594924936892734,
+        "ci95": [
+          3.378610419672973,
+          3.8029609982067027
+        ],
+        "se": 0.10756893271856358
+      },
+      "published": {
+        "name": "threshold (closeness to 50%)",
+        "top_1": 0.61,
+        "top_50": 10.23,
+        "qini": 3.7
+      },
+      "difference_ours_minus_published": {
+        "top_1": -0.22121242117315754,
+        "top_50": -0.22614746934420893,
+        "qini": -0.10507506310726633
+      },
+      "within_tolerance": {
+        "top_1": true,
+        "top_50": true,
+        "qini": true
+      }
+    },
+    "P3": {
+      "name": "response mu1(x)",
+      "top_1": {
+        "point": 0.6149524179043864,
+        "ci95": [
+          0.47690312578971883,
+          0.7540994123282929
+        ],
+        "se": 0.07025665164762121
+      },
+      "top_50": {
+        "point": 9.999214884417691,
+        "ci95": [
+          9.491362408148527,
+          10.510161141533816
+        ],
+        "se": 0.26204475140300004
+      },
+      "qini": {
+        "point": 3.595929904148469,
+        "ci95": [
+          3.3772966060193763,
+          3.801626541513539
+        ],
+        "se": 0.10775988198010683
+      }
+    },
+    "P5": {
+      "name": "S-learner",
+      "top_1": {
+        "point": 1.7156750294741956,
+        "ci95": [
+          1.5668847203730651,
+          1.8574567968079203
+        ],
+        "se": 0.07584900643082486
+      },
+      "top_50": {
+        "point": 9.90241640121392,
+        "ci95": [
+          9.4070364295034,
+          10.386665976638827
+        ],
+        "se": 0.25428985399668236
+      },
+      "qini": {
+        "point": 3.811271158945021,
+        "ci95": [
+          3.606903672065842,
+          4.014089316606867
+        ],
+        "se": 0.10487832297073556
+      }
+    },
+    "P6": {
+      "name": "T-learner",
+      "top_1": {
+        "point": 1.5869783300675584,
+        "ci95": [
+          1.4318574489210263,
+          1.7341633627811155
+        ],
+        "se": 0.07717580577371823
+      },
+      "top_50": {
+        "point": 9.663326128353651,
+        "ci95": [
+          9.191425235177713,
+          10.14193766541845
+        ],
+        "se": 0.23993098897320253
+      },
+      "qini": {
+        "point": 3.5799289683602806,
+        "ci95": [
+          3.354015504586342,
+          3.804594153383474
+        ],
+        "se": 0.1148689912654267
+      }
+    },
+    "P7": {
+      "name": "X-learner",
+      "top_1": {
+        "point": 1.741470895715222,
+        "ci95": [
+          1.5820941334954468,
+          1.8944056912511753
+        ],
+        "se": 0.07948091853111776
+      },
+      "top_50": {
+        "point": 9.932688475333656,
+        "ci95": [
+          9.436971521256352,
+          10.414081390000227
+        ],
+        "se": 0.24842327870183473
+      },
+      "qini": {
+        "point": 3.835174866807433,
+        "ci95": [
+          3.624891473800294,
+          4.040370608457007
+        ],
+        "se": 0.10789568642816329
+      },
+      "published": {
+        "name": "X-learner, full pool",
+        "top_1": 1.83,
+        "top_50": 10.19,
+        "qini": 3.93
+      },
+      "difference_ours_minus_published": {
+        "top_1": -0.088529104284778,
+        "top_50": -0.25731152466634377,
+        "qini": -0.09482513319256736
+      },
+      "within_tolerance": {
+        "top_1": true,
+        "top_50": true,
+        "qini": true
+      }
+    },
+    "P8": {
+      "name": "DR-learner",
+      "top_1": {
+        "point": 1.639869610583589,
+        "ci95": [
+          1.4776903716590493,
+          1.78535723994026
+        ],
+        "se": 0.07927951708491676
+      },
+      "top_50": {
+        "point": 9.7698231839154,
+        "ci95": [
+          9.286098180570477,
+          10.276406440977615
+        ],
+        "se": 0.25252323982194086
+      },
+      "qini": {
+        "point": 3.7396551826018634,
+        "ci95": [
+          3.543954053479807,
+          3.9455414999470806
+        ],
+        "se": 0.10379653183992595
+      }
+    }
+  }
+}

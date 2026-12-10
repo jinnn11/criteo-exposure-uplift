@@ -1,0 +1,433 @@
+{
+  "description": "Evaluation nuisances of AIPW-p\u0302 (PREREGISTRATION.md, Amendment 1, A3): LightGBM with the default settings, 3-fold cross-fitted on the evaluation set with folds grouped by feature vector, early stopping on an inner split of each training fold (also grouped). Never used by a policy. Diagnostics are out-of-fold, on each model's own population.",
+  "features": [
+    "f0",
+    "f1",
+    "f2",
+    "f3",
+    "f4",
+    "f5",
+    "f6",
+    "f7",
+    "f8",
+    "f9",
+    "f10",
+    "f11"
+  ],
+  "settings": {
+    "spec": {
+      "objective": "binary",
+      "learning_rate": 0.05,
+      "num_leaves": 63,
+      "min_data_in_leaf": 200,
+      "max_rounds": 2000,
+      "early_stopping_rounds": 50
+    },
+    "folds": 3,
+    "fold_salt": 20261213,
+    "inner_split_salt": 20261214,
+    "inner_val_share": 0.1
+  },
+  "models": {
+    "m0": {
+      "population_rows": 630086,
+      "label_rate": 0.03812812854118327,
+      "oof_auc": 0.9468631249620654,
+      "oof_log_loss": 0.08977497683009374,
+      "constant_log_loss": 0.16194891726212743,
+      "prediction_range_all_rows": [
+        0.0005891632739408855,
+        0.8873320874389341
+      ],
+      "folds": [
+        {
+          "fold": 0,
+          "n_fit": 377728,
+          "n_early_stop": 42231,
+          "n_test": 1400999,
+          "best_iteration": 100,
+          "early_stop_logloss": 0.08814065909166066,
+          "settings": {
+            "spec": {
+              "objective": "binary",
+              "learning_rate": 0.05,
+              "num_leaves": 63,
+              "min_data_in_leaf": 200,
+              "max_rounds": 2000,
+              "early_stopping_rounds": 50
+            },
+            "folds": 3,
+            "inner_share": 0.1,
+            "seed": 20261213,
+            "weighted": false
+          }
+        },
+        {
+          "fold": 1,
+          "n_fit": 377845,
+          "n_early_stop": 42066,
+          "n_test": 1399712,
+          "best_iteration": 88,
+          "early_stop_logloss": 0.08853856355723168,
+          "settings": {
+            "spec": {
+              "objective": "binary",
+              "learning_rate": 0.05,
+              "num_leaves": 63,
+              "min_data_in_leaf": 200,
+              "max_rounds": 2000,
+              "early_stopping_rounds": 50
+            },
+            "folds": 3,
+            "inner_share": 0.1,
+            "seed": 20261213,
+            "weighted": false
+          }
+        },
+        {
+          "fold": 2,
+          "n_fit": 378285,
+          "n_early_stop": 42017,
+          "n_test": 1398197,
+          "best_iteration": 95,
+          "early_stop_logloss": 0.08623789288345428,
+          "settings": {
+            "spec": {
+              "objective": "binary",
+              "learning_rate": 0.05,
+              "num_leaves": 63,
+              "min_data_in_leaf": 200,
+              "max_rounds": 2000,
+              "early_stopping_rounds": 50
+            },
+            "folds": 3,
+            "inner_share": 0.1,
+            "seed": 20261213,
+            "weighted": false
+          }
+        }
+      ]
+    },
+    "m1": {
+      "population_rows": 3568822,
+      "label_rate": 0.048602031706820904,
+      "oof_auc": 0.9465357236514469,
+      "oof_log_loss": 0.10524749635172655,
+      "constant_log_loss": 0.19437825504763206,
+      "prediction_range_all_rows": [
+        0.0002452597479613018,
+        0.9386688494490832
+      ],
+      "folds": [
+        {
+          "fold": 0,
+          "n_fit": 2139611,
+          "n_early_stop": 238339,
+          "n_test": 1400999,
+          "best_iteration": 164,
+          "early_stop_logloss": 0.10579424797729611,
+          "settings": {
+            "spec": {
+              "objective": "binary",
+              "learning_rate": 0.05,
+              "num_leaves": 63,
+              "min_data_in_leaf": 200,
+              "max_rounds": 2000,
+              "early_stopping_rounds": 50
+            },
+            "folds": 3,
+            "inner_share": 0.1,
+            "seed": 20261213,
+            "weighted": false
+          }
+        },
+        {
+          "fold": 1,
+          "n_fit": 2140788,
+          "n_early_stop": 238497,
+          "n_test": 1399712,
+          "best_iteration": 214,
+          "early_stop_logloss": 0.10616292997519787,
+          "settings": {
+            "spec": {
+              "objective": "binary",
+              "learning_rate": 0.05,
+              "num_leaves": 63,
+              "min_data_in_leaf": 200,
+              "max_rounds": 2000,
+              "early_stopping_rounds": 50
+            },
+            "folds": 3,
+            "inner_share": 0.1,
+            "seed": 20261213,
+            "weighted": false
+          }
+        },
+        {
+          "fold": 2,
+          "n_fit": 2142483,
+          "n_early_stop": 237926,
+          "n_test": 1398197,
+          "best_iteration": 189,
+          "early_stop_logloss": 0.10563555250170266,
+          "settings": {
+            "spec": {
+              "objective": "binary",
+              "learning_rate": 0.05,
+              "num_leaves": 63,
+              "min_data_in_leaf": 200,
+              "max_rounds": 2000,
+              "early_stopping_rounds": 50
+            },
+            "folds": 3,
+            "inner_share": 0.1,
+            "seed": 20261213,
+            "weighted": false
+          }
+        }
+      ]
+    },
+    "p_all": {
+      "population_rows": 4198908,
+      "label_rate": 0.8499405083416927,
+      "oof_auc": 0.5093432279384572,
+      "oof_log_loss": 0.4224520677202359,
+      "constant_log_loss": 0.42281226822134765,
+      "prediction_range_all_rows": [
+        0.7484201788153672,
+        0.9735142958124645
+      ],
+      "folds": [
+        {
+          "fold": 0,
+          "n_fit": 2517339,
+          "n_early_stop": 280570,
+          "n_test": 1400999,
+          "best_iteration": 63,
+          "early_stop_logloss": 0.4232643459367926,
+          "settings": {
+            "spec": {
+              "objective": "binary",
+              "learning_rate": 0.05,
+              "num_leaves": 63,
+              "min_data_in_leaf": 200,
+              "max_rounds": 2000,
+              "early_stopping_rounds": 50
+            },
+            "folds": 3,
+            "inner_share": 0.1,
+            "seed": 20261213,
+            "weighted": false
+          }
+        },
+        {
+          "fold": 1,
+          "n_fit": 2518633,
+          "n_early_stop": 280563,
+          "n_test": 1399712,
+          "best_iteration": 54,
+          "early_stop_logloss": 0.4221725937958819,
+          "settings": {
+            "spec": {
+              "objective": "binary",
+              "learning_rate": 0.05,
+              "num_leaves": 63,
+              "min_data_in_leaf": 200,
+              "max_rounds": 2000,
+              "early_stopping_rounds": 50
+            },
+            "folds": 3,
+            "inner_share": 0.1,
+            "seed": 20261213,
+            "weighted": false
+          }
+        },
+        {
+          "fold": 2,
+          "n_fit": 2520768,
+          "n_early_stop": 279943,
+          "n_test": 1398197,
+          "best_iteration": 48,
+          "early_stop_logloss": 0.42244387930346794,
+          "settings": {
+            "spec": {
+              "objective": "binary",
+              "learning_rate": 0.05,
+              "num_leaves": 63,
+              "min_data_in_leaf": 200,
+              "max_rounds": 2000,
+              "early_stopping_rounds": 50
+            },
+            "folds": 3,
+            "inner_share": 0.1,
+            "seed": 20261213,
+            "weighted": false
+          }
+        }
+      ],
+      "clip_rate": 0.0005534772374150613,
+      "propensity_clip": [
+        0.75,
+        0.95
+      ]
+    },
+    "a_hat": {
+      "population_rows": 173452,
+      "label_rate": 0.3059463136775592,
+      "oof_auc": 0.8449274080934419,
+      "oof_log_loss": 0.43917098051305875,
+      "constant_log_loss": 0.6158187273827933,
+      "prediction_range_all_rows": [
+        0.008354023177687088,
+        0.9840318915235802
+      ],
+      "folds": [
+        {
+          "fold": 0,
+          "n_fit": 103877,
+          "n_early_stop": 11553,
+          "n_test": 1400999,
+          "best_iteration": 111,
+          "early_stop_logloss": 0.44361673541859564,
+          "settings": {
+            "spec": {
+              "objective": "binary",
+              "learning_rate": 0.05,
+              "num_leaves": 63,
+              "min_data_in_leaf": 200,
+              "max_rounds": 2000,
+              "early_stopping_rounds": 50
+            },
+            "folds": 3,
+            "inner_share": 0.1,
+            "seed": 20261213,
+            "weighted": false
+          }
+        },
+        {
+          "fold": 1,
+          "n_fit": 104167,
+          "n_early_stop": 11611,
+          "n_test": 1399712,
+          "best_iteration": 161,
+          "early_stop_logloss": 0.4363673492607309,
+          "settings": {
+            "spec": {
+              "objective": "binary",
+              "learning_rate": 0.05,
+              "num_leaves": 63,
+              "min_data_in_leaf": 200,
+              "max_rounds": 2000,
+              "early_stopping_rounds": 50
+            },
+            "folds": 3,
+            "inner_share": 0.1,
+            "seed": 20261213,
+            "weighted": false
+          }
+        },
+        {
+          "fold": 2,
+          "n_fit": 104108,
+          "n_early_stop": 11588,
+          "n_test": 1398197,
+          "best_iteration": 99,
+          "early_stop_logloss": 0.4358778079288442,
+          "settings": {
+            "spec": {
+              "objective": "binary",
+              "learning_rate": 0.05,
+              "num_leaves": 63,
+              "min_data_in_leaf": 200,
+              "max_rounds": 2000,
+              "early_stopping_rounds": 50
+            },
+            "folds": 3,
+            "inner_share": 0.1,
+            "seed": 20261213,
+            "weighted": false
+          }
+        }
+      ]
+    },
+    "e_minus": {
+      "population_rows": 3395370,
+      "label_rate": 0.0221086361721992,
+      "oof_auc": 0.913053613471694,
+      "oof_log_loss": 0.07242436850343627,
+      "constant_log_loss": 0.10613583029156001,
+      "prediction_range_all_rows": [
+        0.00024066473035594402,
+        0.8800146104364676
+      ],
+      "folds": [
+        {
+          "fold": 0,
+          "n_fit": 2035734,
+          "n_early_stop": 226786,
+          "n_test": 1400999,
+          "best_iteration": 240,
+          "early_stop_logloss": 0.07277014189649093,
+          "settings": {
+            "spec": {
+              "objective": "binary",
+              "learning_rate": 0.05,
+              "num_leaves": 63,
+              "min_data_in_leaf": 200,
+              "max_rounds": 2000,
+              "early_stopping_rounds": 50
+            },
+            "folds": 3,
+            "inner_share": 0.1,
+            "seed": 20261213,
+            "weighted": false
+          }
+        },
+        {
+          "fold": 1,
+          "n_fit": 2036621,
+          "n_early_stop": 226886,
+          "n_test": 1399712,
+          "best_iteration": 126,
+          "early_stop_logloss": 0.07286678902533647,
+          "settings": {
+            "spec": {
+              "objective": "binary",
+              "learning_rate": 0.05,
+              "num_leaves": 63,
+              "min_data_in_leaf": 200,
+              "max_rounds": 2000,
+              "early_stopping_rounds": 50
+            },
+            "folds": 3,
+            "inner_share": 0.1,
+            "seed": 20261213,
+            "weighted": false
+          }
+        },
+        {
+          "fold": 2,
+          "n_fit": 2038375,
+          "n_early_stop": 226338,
+          "n_test": 1398197,
+          "best_iteration": 305,
+          "early_stop_logloss": 0.07264431551861512,
+          "settings": {
+            "spec": {
+              "objective": "binary",
+              "learning_rate": 0.05,
+              "num_leaves": 63,
+              "min_data_in_leaf": 200,
+              "max_rounds": 2000,
+              "early_stopping_rounds": 50
+            },
+            "folds": 3,
+            "inner_share": 0.1,
+            "seed": 20261213,
+            "weighted": false
+          }
+        }
+      ]
+    }
+  }
+}
