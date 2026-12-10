@@ -385,11 +385,11 @@ def render_result0(t: Tracer) -> str:
     )
     lines.append(
         (
-            "Covariate adjustment was biased low in every cell where non-visitors were "
+            "Covariate adjustment (AIPW-p̂) was biased low in every cell where non-visitors were "
             "subsampled, in both designs. "
             if aipw_low
-            else "Covariate adjustment was not biased low in every cell where non-visitors were "
-            "subsampled. "
+            else "Covariate adjustment (AIPW-p̂) was not biased low in every cell where "
+            "non-visitors were subsampled. "
         )
         + closer
         + " Neither design reproduces the file's gap between DiM and AIPW-p̂: at most "

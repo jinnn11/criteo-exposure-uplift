@@ -32,7 +32,7 @@ Bias of each estimator's relative lift, in points, in a simulation of Criteo's d
 | DiM | -2.4 to -1.3 | -1.5 to -1.0 | -0.3 | -1.0 to +0.3 | -0.2 | +0.5 to +0.7 |
 | AIPW-p̂ | -7.6 to -5.6 | -5.0 to -4.2 | -0.3 to -0.2 | -6.9 to -5.7 | -4.7 to -4.6 | -0.2 to -0.1 |
 
-Covariate adjustment was biased low in every cell where non-visitors were subsampled, in both designs. HT-design was not closer to the truth than DiM in every cell, so the simulation does not show that HT-design beats DiM on the released file; the file's HT-design minus DiM difference is a measured difference, not a bias removed. Neither design reproduces the file's gap between DiM and AIPW-p̂: at most 6.47 points in any simulated release, against 8.62 on the file.
+Covariate adjustment (AIPW-p̂) was biased low in every cell where non-visitors were subsampled, in both designs. HT-design was not closer to the truth than DiM in every cell, so the simulation does not show that HT-design beats DiM on the released file; the file's HT-design minus DiM difference is a measured difference, not a bias removed. Neither design reproduces the file's gap between DiM and AIPW-p̂: at most 6.47 points in any simulated release, against 8.62 on the file.
 
 Source: `results/audit.json` → `effects`; `results/pipeline_sim.json`.
 <!-- END GENERATED: result0 -->
