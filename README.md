@@ -22,6 +22,24 @@ Every measured value in this README is written from `results/*.json` by `scripts
 
 ## Headline results
 
+Terms used below:
+
+| Term | Meaning |
+|---|---|
+| ITT | The effect of being assigned to ads (intention to treat), in incremental visits |
+| Reach, e(x) and ê⁻ | The chance that a user assigned to ads is shown one; ê⁻ is a reach model trained on treated non-visitors only, so a visit cannot shape its label |
+| HT-design | The pre-registered primary estimator: a Horvitz–Thompson sum over visitors, weighted by a treatment propensity fitted only on non-visitors |
+| DiM | The plain difference in means |
+| AIPW-p̂ | Augmented inverse-propensity weighting, with cross-fitted outcome models and an all-rows propensity |
+| r | The assumed weight of each released non-visitor: one over the share Criteo kept, which it did not publish |
+| R2(c) | HT-design corrected for its leftover odds factor at an assumed r |
+| Footprint share | The part of the drop from covariate adjustment that is the sampling trace of the ad's own effect |
+| ITT\* and τc\* | The best uplift ranking and the best per-exposure ranking, both chosen on the validation fold |
+| R(b) and R_Q | The share of ITT\*'s gain over random targeting that the reach ranking reproduces at a user budget b, and the same share measured as a ratio of Qini areas |
+| G(b) | τc\*'s incremental visits per 1,000 paid exposures minus ITT\*'s, at an exposure budget b |
+| A2.4 and A3 | Reading rules that the first amendment added to `PREREGISTRATION.md`: A2.4 reads the footprint share, and A3 names the ten cells that decide whether Result 2 is robust |
+| [a, b] | A 95% paired bootstrap interval |
+
 ### Result 0: is the covariate-adjusted "imbalance correction" real?
 
 Criteo's released file shows arm imbalance, and several public analyses "correct" the ad's visit lift with covariate adjustment. Criteo subsampled the labels for privacy without saying how; the working assumption, tested here, is that non-visitors were subsampled and visitors kept. Under that assumption the users an ad persuades survive the sampling in the treated arm but are often dropped from the control arm, so the ad's own effect shows up as imbalance, and adjusting for it subtracts real effect. The primary estimator, HT-design, weights visits by a treatment propensity fitted only on non-visitors, which that footprint barely touches.
@@ -34,7 +52,7 @@ Criteo's released file shows arm imbalance, and several public analyses "correct
 
 Covariate adjustment lowers the lift by 8.62 [8.11, 9.15] points from the difference in means. How much of that drop is the sampling footprint of the ad's own effect (the footprint share) depends on how many non-visitors Criteo kept, which it did not publish. With the primary LightGBM propensity the share is 106.3% [104.1, 108.5] for plain HT-design, 93.2% [91.1, 95.4] if 1 in 20 non-visitors was kept (r = 20), 63.1% [59.9, 66.0] if 1 in 5 was kept (r = 5), and -18.8% [-26.6, -11.7] if none was dropped (r = 1), although Criteo says the labels were negatively sampled.
 
-The pre-registered quote is the smallest version among the propensity models that pass the balance check: -26.0% [-34.4, -18.5] (logistic propensity, r = 1), which rule A2.4 reads as "near 0%: the imbalance is real confounding, and the adjusted number is the better guide". That reading does not settle the question. The r = 1 version assumes that no non-visitor was dropped, and in the release simulation below (main grid) it was negative in every release that kept at most 30% of non-visitors (-31.2% to -4.2%) while the true share was 115.6% to 157.5%. The pre-registration's fallback for real confounding also expects HT-design and AIPW-p̂ to agree, and they differ by 9.28 [8.74, 9.83] points.
+The pre-registered quote is the smallest version among the propensity models that pass the balance check: -26.0% [-34.4, -18.5] (logistic propensity, r = 1), which the pre-registered reading rule (A2.4) reads as "near 0%: the imbalance is real confounding, and the adjusted number is the better guide". That reading does not settle the question. The r = 1 version assumes that no non-visitor was dropped, and in the release simulation below (main grid) it was negative in every release that kept at most 30% of non-visitors (-31.2% to -4.2%) while the true share was 115.6% to 157.5%. The pre-registration's fallback for real confounding also expects HT-design and AIPW-p̂ to agree, and they differ by 9.28 [8.74, 9.83] points.
 
 Bias of each estimator's relative lift, in points, in a simulation of Criteo's documented release pipeline with a known lift: 3 or 8 pooled tests, negative sampling of non-visitors, then re-balancing to the released treated share; calibrated to the released file's rates. Each entry is the range, over the grid's cells in that column, of the mean bias over 3 simulated releases per cell, with nuisance models fitted as on the file. The second calibration gives one feature a design-level imbalance among non-visitors as strong as the file's strongest.
 
@@ -49,7 +67,7 @@ Covariate adjustment (AIPW-p̂) was biased low in every cell where non-visitors 
 Source: `results/audit.json` → `effects`; `results/pipeline_sim.json`.
 <!-- END GENERATED: result0 -->
 
-### Result 1: is uplift targeting mostly reach targeting?
+### Result 1 (H1): is uplift targeting mostly reach targeting?
 
 Share of the best uplift model's incremental visits above random targeting that a ranking by predicted reach alone reproduces, at a user budget of 10% (R) and over the whole budget curve (R_Q).
 
@@ -66,7 +84,7 @@ The best uplift model (ITT*, chosen on the validation fold) is the DR-learner. T
 Source: `results/headline.json` → `h1`.
 <!-- END GENERATED: h1 -->
 
-### Result 2: whom to target when you pay per exposure?
+### Result 2 (H2): whom to target when you pay per exposure?
 
 Incremental visits per 1,000 paid exposures when the budget is a share of the exposures a target-everyone policy would buy. Ranking by incremental visits per exposure is return-on-investment ranking with exposure as the cost, not a new rule; the question is whether it beats standard uplift ranking here.
 
@@ -77,7 +95,7 @@ Incremental visits per 1,000 paid exposures when the budget is a share of the ex
 | Ranking by uplift (ITT*) | 553.27 [521.93, 582.91] | 328.32 [289.90, 362.75] | 347.64 [313.88, 378.63] |
 | Difference G(10%) | **-25.64 [-88.19, +46.85]** | **+182.44 [+113.84, +257.66]** | **+14.60 [-43.18, +78.46]** |
 
-Reading under the pre-registered rule (Amendment 1, A3): **not robust**. 9 of the 10 rule cells (HT-design, its R2(c) correction and AIPW-p̂, each at r = 1, 5 and 20, and DiM at r = 1) include 0; DiM at r = 1 is the only cell whose CI excludes 0, and it lies above 0. The HT-design point estimate is negative at every assumed sampling rate, so there is no crossing point. The DiM cell lies above 0 because of ITT*'s set, which is small (0.6% of users) and highly reached (55.4% of its treated users were shown an ad, against 3.6% of all treated evaluation users): on it plain HT-design reads 553.27 incremental visits per 1,000 paid exposures, while DiM (328.32), AIPW-p̂ (347.64) and HT-design corrected for its odds factor at r = 1 (352.31) sit close together. Plain HT-design weights every user by the non-visitor propensity, which on that set (mean 0.87 over its visitors) lies below the share of users treated (91.3%). The correction multiplies each user's propensity odds by (1 − μ̂0)/(1 − μ̂1), and since HT-design's sums run over visitors only, what counts is that factor averaged over visitors: 1.53 over the set's treated visitors, against 1.14 on τc*'s set and 1.12 over all users. Because it exceeds 1 on τc*'s set too, the correction also lowers its value (527.63 to 301.46). Which value is right depends on the sampling rate Criteo withheld (RESULTS.md, H2 and R1).
+Reading under the pre-registered rule (Amendment 1, A3): **not robust**. 9 of the 10 rule cells (HT-design, its R2(c) correction and AIPW-p̂, each at r = 1, 5 and 20, and DiM at r = 1) include 0; DiM at r = 1 is the only cell whose CI excludes 0, and it lies above 0. The HT-design point estimate is negative at every assumed sampling rate, so its sign never changes with the rate. The DiM cell lies above 0 because of ITT*'s set, which is small (0.6% of users) and highly reached (55.4% of its treated users were shown an ad, against 3.6% of all treated evaluation users): on it plain HT-design reads 553.27 incremental visits per 1,000 paid exposures, while DiM (328.32), AIPW-p̂ (347.64) and HT-design corrected for its odds factor at r = 1 (352.31) sit close together. Plain HT-design weights every user by the non-visitor propensity, which on that set (mean 0.87 over its visitors) lies below the share of users treated (91.3%). The correction multiplies each user's propensity odds by (1 − μ̂0)/(1 − μ̂1), and since HT-design's sums run over visitors only, what counts is that factor averaged over visitors: 1.53 over the set's treated visitors, against 1.14 on τc*'s set and 1.12 over all users. Because it exceeds 1 on τc*'s set too, the correction also lowers its value (527.63 to 301.46). Which value is right depends on the sampling rate Criteo withheld (RESULTS.md, H2 and R1).
 
 G(10%) also moves with the split (R6: the same learners refit on two more split seeds, each with its own evaluation set). Under HT-design it is -193.53 [-281.44, -118.43] and -26.86 [-95.44, +41.20], and under DiM +18.40 [-68.01, +99.83] and +180.89 [+116.54, +251.32], against -25.64 and +182.44 on the main split. The bootstrap intervals hold the fitted models and the split fixed, so they leave this variation out.
 
@@ -88,7 +106,7 @@ Source: `results/headline.json` → `h2`.
 
 | Work | What it does | Difference here |
 |---|---|---|
-| Fernández-Loría, Hou & Loría (2026), arXiv:2206.12532; code at `github.com/ferlocar/cate-baseline-prioritization` | Compares baseline and CATE prioritization on this dataset, using assignment (ITT) throughout | Adds reach and a per-exposure cost; their table is replicated here as a correctness anchor (S3) |
+| Fernández-Loría, Hou & Loría (2026), arXiv:2206.12532; code at `github.com/ferlocar/cate-baseline-prioritization` | Compares baseline and CATE prioritization on this dataset, using assignment (ITT) throughout | Adds reach and a per-exposure cost; their table is replicated here as a correctness anchor (S3 in RESULTS.md, R10 in the robustness section) |
 | Rahier et al. (2020), arXiv:2008.03235 | Compliance-aware individual effect estimation on the earlier v1 data, with exposure as the compliance proxy | Uses the reach × per-exposure split for decisions and evaluation, not estimation, on v2.1 |
 | Zhou et al. (2023), DRP; Ai et al. (2024), rDRP, arXiv:2407.01065; Du, Lee & Ghaffarizadeh (2019) | Return-on-investment ranking: incremental value over incremental cost. On this dataset DRP and rDRP use visits as the cost and conversions as the benefit; Du et al. introduced cost curves | The per-exposure ranking here is the same idea with exposure as the cost. The additions are the reach decomposition, the sensitivity of the cost side to the withheld sampling rate, and evaluation on a randomized holdout with paired intervals |
 | Public benchmarks: `ModitMalhotra/uplift-bench`; Singh (2026), UpliftBench, arXiv:2604.06123 | Uplift learners are hard to tell apart on this file; one finds every model within noise of a plain response model | Motivates Result 1: how much of the value does reach alone explain? |
@@ -172,7 +190,7 @@ Source: `results/robustness/summary.json` (table: `summary.md`).
 - The weight of each advertiser test in the release is not published, so every lift is the lift in the released mix of tests.
 - Exposure counts users shown at least one ad, not impressions, and Criteo mostly sells per click; the per-exposure results cover per-exposure pricing only.
 - New targeting would change which auctions are won, so reach is not fixed under a new policy. An online test at equal spend is the way to settle the per-exposure question.
-- Reading the per-exposure ratio as the effect on users who are shown an ad needs the exclusion restriction (assignment acts only through exposure) and exchangeable arms within each feature vector; the knapsack ranking itself needs neither.
+- Reading the per-exposure ratio as the effect on users who are shown an ad needs the exclusion restriction (assignment acts only through exposure) and exchangeable arms within each feature vector; the per-exposure ranking itself needs neither.
 
 ## Reproduce
 

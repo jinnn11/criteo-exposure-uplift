@@ -342,8 +342,8 @@ def render_result0(t: Tracer) -> str:
         "labels were negatively sampled.",
         "",
         "The pre-registered quote is the smallest version among the propensity models that "
-        f"pass the balance check: {_f(t, q)} (logistic propensity, r = {r[1]}), which rule A2.4 "
-        f'reads as "{reading}". That reading does not settle the question. The r = {r[1]} '
+        f"pass the balance check: {_f(t, q)} (logistic propensity, r = {r[1]}), which the "
+        f'pre-registered reading rule (A2.4) reads as "{reading}". That reading does not settle the question. The r = {r[1]} '
         f"version assumes that no non-visitor was dropped, and {sim_words}. The "
         "pre-registration's fallback for real confounding also expects HT-design and AIPW-p̂ "
         f"to agree, and they differ by {t.est(pd + '/ht_lgb_minus_aipw_phat_rel', 'pts2', 'pts2')} "
@@ -514,8 +514,8 @@ def render_h2(t: Tracer) -> str:
             else ""
         )
         + (
-            "The HT-design point estimate is negative at every assumed sampling rate, so there "
-            "is no crossing point. "
+            "The HT-design point estimate is negative at every assumed sampling rate, so its "
+            "sign never changes with the rate. "
             if all_neg
             else ""
         )
