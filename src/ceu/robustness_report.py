@@ -129,7 +129,8 @@ def render_robustness(res: dict, n: int) -> str:
         f"against DiM's {itt(a, 'dim_itt_per_1000_users')}; on τc*'s set "
         f"({itt(c, 'ht_itt_per_1000_users')} against {itt(c, 'dim_itt_per_1000_users')}) and "
         f"over all users ({itt(b, 'ht_itt_per_1000_users')} against "
-        f"{itt(b, 'dim_itt_per_1000_users')}) the two agree.",
+        f"{itt(b, 'dim_itt_per_1000_users')}) the two are much closer (no paired interval is "
+        "computed for these two gaps).",
         "",
         "The set-level factor does not explain R2(c), which moves τc*'s value per paid exposure "
         f"from {h2['ht_r1']['vpe_tau_star']['point']:.2f} to "
@@ -209,7 +210,8 @@ def render_robustness(res: dict, n: int) -> str:
         out += [
             f"The {WORDS.get(len(floors), len(floors))} floors of the ratio give identical rows "
             "because they select "
-            "identical sets at every exposure budget: "
+            "identical sets at every exposure budget. On the validation fold, where the floors "
+            "were chosen, "
             + (
                 f"all {largest['users_below_floor']:,} users whose ê is below the largest floor "
                 "have a positive ITT* score, so "
@@ -518,7 +520,8 @@ def _reproduction_record(rep: dict) -> list[str]:
     hashed = rep.get("hashed_files", [])
     out += [
         "",
-        f"Its {js['files_compared']} `results/*.json` files, compared value by value with this "
+        f"Its {js['files_compared']} results files (the JSON files `make all` writes under "
+        "`results/` and `docs/data/`), compared value by value with this "
         f"repository's as committed at `{commit}`: " + ", ".join(parts) + ". Runtime fields are "
         "times, durations, commit hashes and run logs"
         + (
