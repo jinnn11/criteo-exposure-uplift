@@ -30,7 +30,7 @@ help:
 	@echo "make demo       docs/data/curves.json for the budget planner in docs/"
 	@echo "make report     generated sections of DATA.md, RESULTS.md and README.md from results/*.json"
 	@echo "make test       unit tests on synthetic data (pytest -m 'not slow')"
-	@echo "make test-slow  tests that need the downloaded data"
+	@echo "make test-slow  tests on the download and on make all's outputs in data/"
 	@echo "make lint       ruff check + format check"
 	@echo "make all        data, audit, train, evaluate, robust-r6, robust, figures, demo, report"
 	@echo "                (everything from an empty data/; scripts/time_make_all.py times each target)"

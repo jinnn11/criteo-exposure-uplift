@@ -199,11 +199,11 @@ Source: `results/robustness/summary.json` (table: `summary.md`).
 make setup        # uv sync (locked dependencies)
 make all          # data, audit, train, evaluate, robust-r6, robust, figures, demo, report
 make test         # the CI suite: synthetic data, no download needed
-make test-slow    # tests that need the downloaded file
+make test-slow    # tests on the download and on make all's outputs in data/
 make fresh-check  # CI's steps on a fresh clone of HEAD
 ```
 
-`make all` downloads the file from Criteo's Hugging Face copy, checks its SHA-256 and builds everything from an empty `data/` directory; `make help` lists the single steps. Python 3.12 with uv; CPU only.
+`make all` downloads the file from Criteo's Hugging Face copy, checks its SHA-256 and builds everything from an empty `data/` directory; `make help` lists the single steps. Python 3.12 with [uv](https://docs.astral.sh/uv/) (CI pins `uv==0.13.0`); CPU only. It also needs git, make, bash and curl. LightGBM needs an OpenMP runtime: on macOS run `brew install libomp` first (LightGBM's macOS wheel loads Homebrew's `libomp.dylib` and does not include one); on Linux it loads `libgomp.so.1` (`apt install libgomp1` where it is missing, as in minimal container images). Work from a git clone, not a ZIP download: the evaluation, robustness and demo stages, and one test of `make test`, read the git commit.
 
 <!-- BEGIN GENERATED: reproduce -->
 On a fresh clone of this repository at commit `3204015`, every target of `make all` ran in order from an empty `data/` directory and finished: 17,526.7 seconds of wall-clock time (292 min, 4.9 hours) on an Apple M3 Pro laptop with 11 cores and 18 GB of memory, capped at 5 threads. Seconds per target: `data` 61.9, `audit-file` 2,551.1, `sim` 11,033.8, `fit` 706.5, `select` 108.7, `score` 117.9, `evaluate` 1,267.4, `robust-r6` 1,040.5, `robust` 520.4, `figures` 7.7, `demo` 110.6, `report` 0.2. Another long job shared the laptop during the run, so these times include contention: the one-minute load average, read when each target started and ended, ranged from 1.7 to 8.8, while this run's compute libraries were capped at 5 threads. The largest size of `data/` after a target was 7.3 GB.
