@@ -243,16 +243,18 @@ The suite has 218 tests, all passing: 179 run on synthetic data without the down
 
 ## Design decisions
 
-A short list; the reasons, step by step, are in [`docs/decisions.md`](docs/decisions.md).
+The full reasoning, step by step, is in [`docs/decisions.md`](docs/decisions.md).
 
-- The primary estimator was fixed in the pre-registration before any estimate existed, and it stayed primary whatever the audit found.
-- Rules the plan left open were added as dated amendments before any result they govern existed. A correction made after results were seen, to the H1 robustness label, is listed in RESULTS.md as a deviation; it could only make the label stricter.
-- Duplicates are defined on a hash of the exact float64 feature values, because a float32 cast merges distinct vectors. The split, the cluster bootstrap and R3 all use that key, and duplicates are never dropped keep-first.
-- Selection happened on a validation fold and the evaluation set was scored once. The order is checked from recorded hashes and times, not file times, and each evaluation stage refuses to run from uncommitted code.
-- One paired bootstrap draw is shared by every policy, estimator and sampling weight, so every comparison is paired, and point estimates and replicates go through the same code.
-- The release simulation runs at the file's full size with nuisance models fitted as on the file, in a main grid and a second calibration, and its exact expected biases are stored beside the fitted ones.
+- I committed the analysis plan, with HT-design as the primary estimator, before I converted the data, and I kept HT-design primary after the audit. So this README prints one pre-registered reading that my own simulation undercuts.
+- Where the plan left a rule open, I added a dated amendment before any result it governs existed. One correction came after the results, to the H1 robustness label. RESULTS.md lists it as a deviation, and it could only make the label stricter.
+- I defined duplicates by my own hash of the exact float64 features, because a float32 cast merges distinct feature vectors. The split, the cluster bootstrap and R3 all group by that key. The cost is that I maintain the hash and its collision check myself.
+- Bids react to user activity, so a visit can trigger a later exposure. That's why I fit a second reach model on treated non-visitors only. It learns from fewer exposed users, and the headline quotes its share, the smaller of the two.
+- I picked both learners on a validation fold and scored the evaluation set once. The order is checked from recorded hashes and times, and each evaluation stage refuses to run from uncommitted code. The validation fold also drives early stopping, so its scores run a bit optimistic, and I use them only to choose.
+- One set of bootstrap weights is shared by every policy, estimator and sampling weight, so all comparisons are paired, and point estimates and replicates go through the same code. The intervals hold the fitted models and the split fixed; R6 shows what a new split does.
+- I tested the estimators on a full-size simulation of Criteo's release pipeline, refitting the nuisance models as on the file, in a main grid and a second calibration. A grid takes hours, so each cell has only three releases, with exact expected biases beside them.
+- I report every policy value under three estimators, and I label a result not robust when its direction or significance changes from one estimator or assumed sampling rate to another. That leaves Result 2 unresolved, which a single estimator would have hidden.
 - The audit writes nothing that the policy pipeline reads.
-- Cut for time: the TikZ figure, the EconML DRIV cross-check and the separate λ-sweep figure (its table is in RESULTS.md).
+- To finish on time I cut the TikZ figure and the EconML DRIV cross-check, so DR-Wald is the only other per-exposure learner I tested. The λ sweep is a table in RESULTS.md, not a figure.
 
 ## License and citation
 

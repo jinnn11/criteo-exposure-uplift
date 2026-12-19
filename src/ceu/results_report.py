@@ -714,7 +714,7 @@ def render_s3(fl: dict) -> str:
     rk = fl["rankings"]
     metrics = {"top_1": "top 1%", "top_50": "top 50%", "qini": "Qini beyond random"}
     out = [
-        "| Ranking | Metric | Ours | Published | Ours − published | Within "
+        "| Ranking | Metric | Replicated | Published | Replicated − published | Within "
         f"±{fl['tolerance_points']} |",
         "|---|---|---|---|---|---|",
     ]
@@ -731,7 +731,7 @@ def render_s3(fl: dict) -> str:
         "",
         f"*Estimator: Fernández-Loría et al.'s difference in means within the top u (control "
         f"count floored at 1); R2(c) not applied; r = 1; N = {fl['n_users']:,} evaluation users; "
-        "our policies selected on the validation fold; values per 1,000 users.*",
+        "these policies selected on the validation fold; values per 1,000 users.*",
         "",
         "Other rankings with the same estimator:",
         "",

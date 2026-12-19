@@ -335,7 +335,7 @@ Source: `results/r2.json` → `by_r` (every budget, policy and estimator).
 Their values were computed on a random 30% of users; this evaluation set is grouped by feature vector, and the models here stop early on the validation fold, so close but not identical values are expected.
 
 <!-- BEGIN GENERATED: s3 -->
-| Ranking | Metric | Ours | Published | Ours − published | Within ±0.3 |
+| Ranking | Metric | Replicated | Published | Replicated − published | Within ±0.3 |
 |---|---|---|---|---|---|
 | baseline (control-trained) (P1) | top 1% | 0.46 [0.33, 0.59] | 0.29 | +0.17 | yes |
 | baseline (control-trained) (P1) | top 50% | 10.00 [9.50, 10.53] | 10.23 | -0.23 | yes |
@@ -347,7 +347,7 @@ Their values were computed on a random 30% of users; this evaluation set is grou
 | X-learner, full pool (P7) | top 50% | 9.93 [9.44, 10.41] | 10.19 | -0.26 | yes |
 | X-learner, full pool (P7) | Qini beyond random | 3.84 [3.62, 4.04] | 3.93 | -0.09 | yes |
 
-*Estimator: Fernández-Loría et al.'s difference in means within the top u (control count floored at 1); R2(c) not applied; r = 1; N = 4,198,908 evaluation users; our policies selected on the validation fold; values per 1,000 users.*
+*Estimator: Fernández-Loría et al.'s difference in means within the top u (control count floored at 1); R2(c) not applied; r = 1; N = 4,198,908 evaluation users; these policies selected on the validation fold; values per 1,000 users.*
 
 Other rankings with the same estimator:
 
