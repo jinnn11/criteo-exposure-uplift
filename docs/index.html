@@ -14,6 +14,7 @@
     targeted user, per paid exposure, or both? Estimates come from the evaluation set of Criteo's
     uplift data, with 95% bootstrap intervals, under the estimator you choose (HT-design, the
     pre-registered primary, by default).</p>
+  <p class="note">Code, method and full results: <a href="https://github.com/jinnn11/criteo-exposure-uplift">github.com/jinnn11/criteo-exposure-uplift</a></p>
   <p class="note">Rankings that pick few, highly reached users (the baseline and response
     rankings, and the best uplift model) read much higher under HT-design than under DiM, AIPW-p&#770;
     or the R2(c) correction when no non-visitor is assumed dropped (r = 1). Which reading is right
@@ -92,10 +93,13 @@
 
   <footer>
     <p>Relative comparisons on Criteo's released (subsampled) data; absolute rates are not
-      real-world rates. Data derived from the Criteo Uplift Prediction Dataset v2.1, licensed
-      CC BY-NC-SA 4.0; the derived curves in <code>data/curves.json</code> carry the same license.
-      Charts: Chart.js 4.6.3 (MIT), vendored in <code>vendor/</code>.</p>
-    <p>Nathan Sankaran &middot; criteo-exposure-uplift</p>
+      real-world rates. Data: <a href="https://huggingface.co/datasets/criteo/criteo-uplift">Criteo
+      Uplift Prediction Dataset v2.1</a> by Criteo AI Lab, licensed
+      <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>; the derived
+      curves in <code>data/curves.json</code> carry the same license. Charts: Chart.js 4.6.3 (MIT),
+      vendored in <code>vendor/</code>.</p>
+    <p>Nathan Sankaran &middot; <a href="https://github.com/jinnn11/criteo-exposure-uplift">criteo-exposure-uplift
+      on GitHub</a> (code, README and full results)</p>
   </footer>
 </main>
 <script src="vendor/chart.umd.min.js"></script>
