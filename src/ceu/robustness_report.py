@@ -457,7 +457,11 @@ def render_figures() -> str:
         "- `figures/thumbnail.png`: a small version of the headline results for link previews."
     )
     lines.append("")
-    lines.append("Every figure is drawn by `scripts/08_figures.py` from `results/*.json` only.")
+    lines.append(
+        "Every figure is drawn by `scripts/08_figures.py` from `results/*.json`, except the "
+        "hexbin panel of `figures/reach_share.png`, which reads the per-user scores in "
+        "`data/scores/eval_scores.parquet` (written by `make score`, never committed)."
+    )
     return "\n".join(lines)
 
 

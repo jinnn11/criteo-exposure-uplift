@@ -26,7 +26,7 @@ help:
 	@echo "                (results/headline.json, bootstrap_ci.json, r2.json, replication_fl.json)"
 	@echo "make robust-r6  R6: two extra split seeds, refitting the headline models (~20 min)"
 	@echo "make robust     R1, R3, R5, R7-R9, S4 and the summary table (results/robustness/); cached sums"
-	@echo "make figures    figures from results/*.json (audit, overview, reach_share, per_exposure, thumbnail)"
+	@echo "make figures    figures from results/*.json; reach_share's hexbin also needs data/scores/ (make score)"
 	@echo "make demo       docs/data/curves.json for the budget planner in docs/"
 	@echo "make report     generated sections of DATA.md, RESULTS.md and README.md from results/*.json"
 	@echo "make test       unit tests on synthetic data (pytest -m 'not slow')"

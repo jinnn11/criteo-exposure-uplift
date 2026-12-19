@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 """Figures from results/*.json: the Result 0 audit figure (figures/audit.png), Figure 1
-(figures/overview.png), reach_share, per_exposure and the thumbnail.
+(figures/overview.png), reach_share, per_exposure and the thumbnail. The hexbin panel of
+reach_share also reads the per-user scores in data/scores/eval_scores.parquet (make score).
 
 The audit figure's panels: (a) per-feature balance z on all rows, non-visitors and visitors; (b) the
 footprint test; (c) the released file's relative visit lift under every estimator;
@@ -20,7 +21,7 @@ import numpy as np
 from matplotlib.lines import Line2D
 from matplotlib.ticker import MultipleLocator
 
-from ceu.config import RESULTS
+from ceu.config import RESULTS, path
 from ceu.data import FEATURES
 from ceu.io import read_json
 from ceu.plotting import (
@@ -758,8 +759,6 @@ def overview_figure() -> None:
 def reach_share_figure() -> None:
     import pyarrow.parquet as pq
 
-    from ceu.config import path
-
     style()
     head = _load("headline.json")
     curve = head["h1"]["curve"]
@@ -1024,6 +1023,13 @@ def main() -> int:
         choices=["all", "audit", "overview", "reach_share", "per_exposure", "thumbnail"],
     )
     args = ap.parse_args()
+    if args.only in ("all", "reach_share") and not path("data/scores/eval_scores.parquet").exists():
+        print(
+            "reach_share needs data/scores/eval_scores.parquet (make score); the other figures "
+            "need only results/: use --only audit, overview, per_exposure or thumbnail",
+            file=sys.stderr,
+        )
+        return 1
     figs = {
         "audit": audit_figure,
         "overview": overview_figure,

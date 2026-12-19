@@ -556,7 +556,7 @@ Source: `results/robustness/s4_calibration.json` (drawn in `figures/per_exposure
 - [`figures/per_exposure.png`](figures/per_exposure.png) (vector: `figures/per_exposure.pdf`): G(b) by exposure budget for each non-visitor weight r, and the calibration of τ̂c by decile (S4).
 - `figures/thumbnail.png`: a small version of the headline results for link previews.
 
-Every figure is drawn by `scripts/08_figures.py` from `results/*.json` only.
+Every figure is drawn by `scripts/08_figures.py` from `results/*.json`, except the hexbin panel of `figures/reach_share.png`, which reads the per-user scores in `data/scores/eval_scores.parquet` (written by `make score`, never committed).
 <!-- END GENERATED: figures -->
 
 ## Reproduction and tests
