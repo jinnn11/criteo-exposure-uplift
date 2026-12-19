@@ -83,9 +83,10 @@ PROSE_ALLOWED = [
 
 
 def strip_code(text: str) -> str:
-    """Text without fenced code blocks, inline code spans and HTML comments."""
+    """Text without fenced code blocks, inline code spans, link targets and HTML comments."""
     text = re.sub(r"```.*?```", " ", text, flags=re.DOTALL)
     text = re.sub(r"`[^`\n]*`", " ", text)
+    text = re.sub(r"\]\([^)]*\)", "]", text)
     return re.sub(r"<!--.*?-->", " ", text, flags=re.DOTALL)
 
 
