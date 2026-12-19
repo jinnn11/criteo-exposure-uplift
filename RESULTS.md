@@ -585,7 +585,7 @@ Its regenerated reports against the versions committed at the clone's commit: re
 
 Committed here after `3204015`: 3 results files changed in value (`docs/data/curves.json`, `results/robustness/r1_estimators.json`, `results/robustness/summary.json`) and 6 in runtime fields only. These were re-run from committed code in this repository, not on the clone (commits in `docs/decisions.md`).
 
-Tests: 218 passed under the full suite (179 in the CI suite on synthetic data, 39 on the downloaded file), 0 failed. Line coverage of `src/ceu`: 89.4% (full suite), 89.4% (CI suite). Source: `results/test_coverage.json`.
+Tests: 217 passed under the full suite (178 in the CI suite on synthetic data, 39 on the downloaded file), 0 failed. Line coverage of `src/ceu`: 89.4% (full suite), 89.4% (CI suite). Source: `results/test_coverage.json`.
 
 Source: `results/reproduction.json`.
 <!-- END GENERATED: reproduction -->

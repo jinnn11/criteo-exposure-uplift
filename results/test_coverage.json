@@ -2,17 +2,17 @@
   "description": "Line coverage under the test suite, measured with sys.monitoring (scripts/line_coverage.py), one entry per labelled run: `fast` is the CI suite (-m \"not slow\", synthetic data), `all` the full suite including the tests marked slow, which need the download and the saved models. Executable lines are the co_lines of every code object; code run in subprocesses is not counted.",
   "runs": {
     "all": {
-      "written_utc": "2026-12-10T17:44:07Z",
+      "written_utc": "2026-12-19T20:31:33Z",
       "pytest_args": [
         "-q"
       ],
       "pytest_exit_code": 0,
       "test_outcomes": {
-        "passed": 218
+        "passed": 217
       },
       "test_outcomes_by_marker": {
         "not slow": {
-          "passed": 179
+          "passed": 178
         },
         "slow": {
           "passed": 39
@@ -20,12 +20,12 @@
       },
       "totals": {
         "src/ceu": {
-          "executable_lines": 4911,
-          "covered_lines": 4389,
+          "executable_lines": 4917,
+          "covered_lines": 4395,
           "percent": 89.4
         },
         "scripts": {
-          "executable_lines": 5388,
+          "executable_lines": 5389,
           "covered_lines": 612,
           "percent": 11.4
         }
@@ -102,8 +102,8 @@
           "percent": 90.7
         },
         "src/ceu/readme_report.py": {
-          "executable_lines": 644,
-          "covered_lines": 622,
+          "executable_lines": 645,
+          "covered_lines": 623,
           "percent": 96.6
         },
         "src/ceu/report.py": {
@@ -117,8 +117,8 @@
           "percent": 83.4
         },
         "src/ceu/results_report.py": {
-          "executable_lines": 549,
-          "covered_lines": 540,
+          "executable_lines": 553,
+          "covered_lines": 544,
           "percent": 98.4
         },
         "src/ceu/robustness.py": {
@@ -127,8 +127,8 @@
           "percent": 32.7
         },
         "src/ceu/robustness_report.py": {
-          "executable_lines": 404,
-          "covered_lines": 395,
+          "executable_lines": 405,
+          "covered_lines": 396,
           "percent": 97.8
         },
         "src/ceu/sim_run.py": {
@@ -187,7 +187,7 @@
           "percent": 0.0
         },
         "scripts/08_figures.py": {
-          "executable_lines": 800,
+          "executable_lines": 801,
           "covered_lines": 0,
           "percent": 0.0
         },
@@ -219,7 +219,7 @@
       }
     },
     "fast": {
-      "written_utc": "2026-12-10T17:43:05Z",
+      "written_utc": "2026-12-19T20:30:42Z",
       "pytest_args": [
         "-q",
         "-m",
@@ -228,22 +228,22 @@
       "pytest_exit_code": 0,
       "test_outcomes": {
         "deselected": 39,
-        "passed": 179
+        "passed": 178
       },
       "test_outcomes_by_marker": {
         "not slow": {
-          "passed": 179
+          "passed": 178
         },
         "slow": {}
       },
       "totals": {
         "src/ceu": {
-          "executable_lines": 4911,
-          "covered_lines": 4388,
+          "executable_lines": 4917,
+          "covered_lines": 4395,
           "percent": 89.4
         },
         "scripts": {
-          "executable_lines": 5388,
+          "executable_lines": 5389,
           "covered_lines": 612,
           "percent": 11.4
         }
@@ -320,9 +320,9 @@
           "percent": 90.7
         },
         "src/ceu/readme_report.py": {
-          "executable_lines": 644,
-          "covered_lines": 621,
-          "percent": 96.4
+          "executable_lines": 645,
+          "covered_lines": 623,
+          "percent": 96.6
         },
         "src/ceu/report.py": {
           "executable_lines": 460,
@@ -335,8 +335,8 @@
           "percent": 83.4
         },
         "src/ceu/results_report.py": {
-          "executable_lines": 549,
-          "covered_lines": 540,
+          "executable_lines": 553,
+          "covered_lines": 544,
           "percent": 98.4
         },
         "src/ceu/robustness.py": {
@@ -345,8 +345,8 @@
           "percent": 32.7
         },
         "src/ceu/robustness_report.py": {
-          "executable_lines": 404,
-          "covered_lines": 395,
+          "executable_lines": 405,
+          "covered_lines": 396,
           "percent": 97.8
         },
         "src/ceu/sim_run.py": {
@@ -405,7 +405,7 @@
           "percent": 0.0
         },
         "scripts/08_figures.py": {
-          "executable_lines": 800,
+          "executable_lines": 801,
           "covered_lines": 0,
           "percent": 0.0
         },

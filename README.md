@@ -239,7 +239,7 @@ python3 -m http.server -d docs 8000   # then open http://localhost:8000
 | `tests/` | Unit tests on synthetic data, plus slow tests on the downloaded file |
 
 <!-- BEGIN GENERATED: tests -->
-The suite has 218 tests, all passing: 179 run on synthetic data without the download (the CI suite, `make test`), and 39 check the downloaded file, the saved splits and models and the recorded order of selection and scoring (`make test-slow`). Line coverage of `src/ceu` is 89.4% under the full suite and 89.4% under the CI suite; the pipeline scripts are exercised by `make all` rather than by unit tests (11.4% of their lines run under the full suite). Source: `results/test_coverage.json`.
+The suite has 217 tests, all passing: 178 run on synthetic data without the download (the CI suite, `make test`), and 39 check the downloaded file, the saved splits and models and the recorded order of selection and scoring (`make test-slow`). Line coverage of `src/ceu` is 89.4% under both the CI suite and the full suite (the slow tests reach no line of it that the CI suite misses); the pipeline scripts are exercised by `make all` rather than by unit tests (11.4% of their lines run under the full suite). Source: `results/test_coverage.json`.
 <!-- END GENERATED: tests -->
 
 ## Design decisions
