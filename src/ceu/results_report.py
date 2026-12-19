@@ -30,6 +30,11 @@ READINGS = {
 }
 
 
+def _md_cell(text: object) -> str:
+    """Escape pipes so a Markdown table cell keeps its column."""
+    return str(text).replace("|", r"\|")
+
+
 def _v(x: float) -> str:
     return f"{x:.2f}"
 
@@ -552,7 +557,7 @@ def render_h2(h: dict, boot: dict) -> str:
         "|---|" + "---|" * len(budgets),
     ]
     for pid, row in comp.items():
-        label = f"{names[pid]} ({pid})"
+        label = f"{_md_cell(names[pid])} ({pid})"
         lines.append(f"| {label} | " + " | ".join(_vci(row[b]["vpe"]) for b in budgets) + " |")
     lines += ["", _caption("HT-design", "1", n, "sets planned with ê"), ""]
     others = h2["vpe_minus_itt_star_ht_r1"]["by_policy"]
@@ -566,7 +571,7 @@ def render_h2(h: dict, boot: dict) -> str:
     b0 = f"{h2['budget']:g}"
     for pid in sweep:
         mark = " (τc*: the primary G(10%))" if pid == tau else ""
-        lines.append(f"| {names[pid]} ({pid}){mark} | {_dci(others[pid][b0])} |")
+        lines.append(f"| {_md_cell(names[pid])} ({pid}){mark} | {_dci(others[pid][b0])} |")
     n_sweep = sum(1 for pid in sweep if pid != tau)
     lines += [
         "",
@@ -596,12 +601,14 @@ def render_policy_tables(boot: dict) -> str:
     out = ["Incremental visits per 1,000 users at a user budget of 10%:", "", head, sep]
     for pid, p in pols.items():
         row = [_vci(p["per_user_budget"][e]["0.1"]["value_per_1000_users"]) for e in ests]
-        out.append(f"| {p['name']} ({pid}) | " + " | ".join(row) + " |")
+        out.append(f"| {_md_cell(p['name'])} ({pid}) | " + " | ".join(row) + " |")
     out += ["", _caption("as named per column", "1", n), ""]
     out += ["Qini (mean over u = 1%, ..., 100% of V(u) − u·V(100%)):", "", head, sep]
     for pid, p in pols.items():
         out.append(
-            f"| {p['name']} ({pid}) | " + " | ".join(_dci(p["qini"][e]) for e in ests) + " |"
+            f"| {_md_cell(p['name'])} ({pid}) | "
+            + " | ".join(_dci(p["qini"][e]) for e in ests)
+            + " |"
         )
     out += ["", _caption("as named per column", "1", n), ""]
     out += [
@@ -612,7 +619,7 @@ def render_policy_tables(boot: dict) -> str:
     ]
     for pid, p in pols.items():
         row = [_vci(p["per_exposure_budget"][e]["0.1"]["vpe"]) for e in ests]
-        out.append(f"| {p['name']} ({pid}) | " + " | ".join(row) + " |")
+        out.append(f"| {_md_cell(p['name'])} ({pid}) | " + " | ".join(row) + " |")
     pop = boot["population_value_per_1000_users"]
     out += [
         "",
@@ -716,7 +723,7 @@ def render_s3(fl: dict) -> str:
             continue
         for m, label in metrics.items():
             out.append(
-                f"| {r['published']['name']} ({pid}) | {label} | {_vci(r[m])} | "
+                f"| {_md_cell(r['published']['name'])} ({pid}) | {label} | {_vci(r[m])} | "
                 f"{_v(r['published'][m])} | {r['difference_ours_minus_published'][m]:+.2f} | "
                 f"{'yes' if r['within_tolerance'][m] else 'no'} |"
             )
@@ -735,7 +742,7 @@ def render_s3(fl: dict) -> str:
         if "published" in r:
             continue
         out.append(
-            f"| {r['name']} ({pid}) | {_vci(r['top_1'])} | {_vci(r['top_50'])} | "
+            f"| {_md_cell(r['name'])} ({pid}) | {_vci(r['top_1'])} | {_vci(r['top_50'])} | "
             f"{_dci(r['qini'])} |"
         )
     out += [

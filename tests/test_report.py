@@ -1,5 +1,7 @@
 """Generated report sections: marker handling, and DATA.md in sync with results/*.json."""
 
+import re
+
 import pytest
 
 from ceu.config import RESULTS, ROOT
@@ -280,3 +282,32 @@ def test_h2_reading_words_follow_the_decision(reading, needle):
         "crossing_r": 3.1623,
     }
     assert needle in _decision_words(dec)
+
+
+def _cell_count(line: str) -> int:
+    """Cells of a Markdown table row, split on pipes that are not escaped."""
+    s = line.strip()
+    if s.startswith("|"):
+        s = s[1:]
+    if s.endswith("|") and not s.endswith("\\|"):
+        s = s[:-1]
+    return len(re.split(r"(?<!\\)\|", s))
+
+
+def test_every_table_row_has_the_header_cell_count():
+    """An unescaped '|' inside a cell shifts the row's values into other columns on GitHub."""
+    separator = re.compile(r"\|(\s*:?-+:?\s*\|)+")
+    bad = []
+    for name in ("README.md", "RESULTS.md", "DATA.md"):
+        lines = (ROOT / name).read_text().splitlines()
+        for i in range(1, len(lines)):
+            head = lines[i - 1].strip()
+            if not (head.startswith("|") and separator.fullmatch(lines[i].strip())):
+                continue
+            width = _cell_count(head)
+            j = i + 1
+            while j < len(lines) and lines[j].strip().startswith("|"):
+                if _cell_count(lines[j]) != width:
+                    bad.append(f"{name}:{j + 1}: {lines[j][:60]}")
+                j += 1
+    assert not bad, bad
