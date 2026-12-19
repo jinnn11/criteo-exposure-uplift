@@ -17,7 +17,13 @@ EXPECTED_BYTES=311422618
 mkdir -p "${RAW_DIR}"
 DEST="${RAW_DIR}/${FILE}"
 
-sha_of() { shasum -a 256 "$1" | awk '{print $1}'; }
+sha_of() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" | awk '{print $1}'
+  else
+    shasum -a 256 "$1" | awk '{print $1}'
+  fi
+}
 
 if [[ -f "${DEST}" ]] && [[ "$(sha_of "${DEST}")" == "${EXPECTED_SHA256}" ]]; then
   echo "Already present and verified: ${DEST}"
@@ -28,7 +34,7 @@ TMP="${DEST}.part"
 echo "Downloading ${URL}"
 curl -L --fail --retry 3 --retry-delay 5 -o "${TMP}" "${URL}"
 
-ACTUAL_BYTES=$(stat -f %z "${TMP}" 2>/dev/null || stat -c %s "${TMP}")
+ACTUAL_BYTES=$(wc -c < "${TMP}" | tr -d '[:space:]')
 if [[ "${ACTUAL_BYTES}" -ne "${EXPECTED_BYTES}" ]]; then
   echo "Size mismatch: got ${ACTUAL_BYTES} bytes, expected ${EXPECTED_BYTES}" >&2
   exit 1
@@ -41,5 +47,5 @@ if [[ "${ACTUAL_SHA256}" != "${EXPECTED_SHA256}" ]]; then
 fi
 
 mv "${TMP}" "${DEST}"
-shasum -a 256 "${DEST}"
+echo "$(sha_of "${DEST}")  ${DEST}"
 echo "Verified: ${DEST}"
