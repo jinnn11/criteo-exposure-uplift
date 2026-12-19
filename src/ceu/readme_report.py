@@ -219,7 +219,8 @@ def render_summary(t: Tracer) -> str:
     return (
         "On Criteo's released data, a model that only predicts who will be shown an ad "
         f"reproduces {t.num(H1Q + '/R_10/point', 'pct1')} {t.ci(H1Q + '/R_10', 'pct1n')} of the "
-        f"best uplift model's gain over random targeting at a {_budget(t)} user budget "
+        f"best uplift model's gain over random targeting at a {_budget(t)} user budget under "
+        "the pre-registered primary estimator, HT-design "
         f"({t.est(dim, 'pct1', 'pct1n')} under the plain difference in means); ranking "
         f"users by incremental visits per paid exposure {h2_words}; and whether the public "
         "covariate-adjusted lift is a correction or an artifact of the publisher's sampling "

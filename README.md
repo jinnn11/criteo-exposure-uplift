@@ -3,7 +3,7 @@
 <!-- END GENERATED: title -->
 
 <!-- BEGIN GENERATED: summary -->
-On Criteo's released data, a model that only predicts who will be shown an ad reproduces 83.9% [81.2, 86.9] of the best uplift model's gain over random targeting at a 10% user budget (100.4% [95.8, 105.6] under the plain difference in means); ranking users by incremental visits per paid exposure shows no gain that holds across estimators; and whether the public covariate-adjusted lift is a correction or an artifact of the publisher's sampling depends on a sampling rate Criteo did not publish.
+On Criteo's released data, a model that only predicts who will be shown an ad reproduces 83.9% [81.2, 86.9] of the best uplift model's gain over random targeting at a 10% user budget under the pre-registered primary estimator, HT-design (100.4% [95.8, 105.6] under the plain difference in means); ranking users by incremental visits per paid exposure shows no gain that holds across estimators; and whether the public covariate-adjusted lift is a correction or an artifact of the publisher's sampling depends on a sampling rate Criteo did not publish.
 <!-- END GENERATED: summary -->
 
 **[Try the budget planner](https://jinnn11.github.io/criteo-exposure-uplift/)** · [Full results](RESULTS.md) · [Data card](DATA.md) · [Analysis plan, fixed before any estimate](PREREGISTRATION.md) · [Design decisions](docs/decisions.md)
