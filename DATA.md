@@ -96,7 +96,7 @@ Source: `results/audit.json` → `s1.sampling_rate_box`. Arithmetic on the relea
 
 From the Hugging Face card and the 2021 paper:
 
-1. **Labels were negatively sampled, non-uniformly.** The paper says this was done "so that the original incrementality level cannot be deduced". Neither source says which label was sampled, at what rates, or whether the rates differ by test or arm. The working assumption, tested by the integrity audit, is that non-visitors were subsampled and visitors kept.
+1. **Labels were negatively sampled, non-uniformly.** The paper says this was done "so that the original incrementality level cannot be deduced". Neither source says which label was sampled, at what rates, or whether the rates differ by test or arm. The working assumption, which the integrity audit probes but cannot confirm, is that non-visitors were subsampled and visitors kept.
 2. **Features are hashed and randomly projected**, so there is no feature-level interpretation.
 3. **Version 1 had an advertiser leak:** its tests had different treatment ratios, so the unreleased test identity confounded treatment and features. For v2, Criteo sub-sampled every test to the same global treatment ratio. Use v2.1 only.
 4. **Exposure and visits share one two-week window**, and the paper says bids react to users' reactions, so a visit can cause a later exposure. The reach model trained only on non-visitors (`PREREGISTRATION.md`, H1) removes that path.
