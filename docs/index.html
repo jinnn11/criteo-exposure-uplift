@@ -73,20 +73,22 @@
   <div class="chart-wrap"><canvas id="chart" aria-label="Incremental visits by budget for each policy" role="img"></canvas></div>
   <p class="note" id="chart-note"></p>
 
-  <table id="table">
-    <thead>
-      <tr>
-        <th>Policy</th>
-        <th>Users targeted per 1,000</th>
-        <th>Paid exposures per 1,000 users</th>
-        <th>Incremental visits per 1,000 users</th>
-        <th>Incremental visits per 1,000 paid exposures</th>
-        <th>Break-even CPM ($)</th>
-        <th>Net value per 1,000 users ($)</th>
-      </tr>
-    </thead>
-    <tbody></tbody>
-  </table>
+  <div class="table-wrap">
+    <table id="table">
+      <thead>
+        <tr>
+          <th>Policy</th>
+          <th>Users targeted per 1,000</th>
+          <th>Paid exposures per 1,000 users</th>
+          <th>Incremental visits per 1,000 users</th>
+          <th>Incremental visits per 1,000 paid exposures</th>
+          <th>Break-even CPM ($)</th>
+          <th>Net value per 1,000 users ($)</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
   <p class="note">Brackets: 95% intervals over 500 bootstrap replicates. Net value = value per visit
     &times; incremental visits &minus; cost, at the point estimates. Break-even CPM = value per visit
     &times; incremental visits per exposure &times; 1,000.</p>

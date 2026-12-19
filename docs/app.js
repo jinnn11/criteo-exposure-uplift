@@ -200,7 +200,7 @@ function datasets(inp) {
 function drawChart(inp) {
   const sets = datasets(inp);
   const xTitle = `Budget, % of ${MODE_WORDS[inp.pricing]}`;
-  const yTitle = `Incremental visits per 1,000 users (95% band), ${DATA.meta.estimators[estimatorOf(DATA, inp)]}`;
+  const yTitle = "Incremental visits per 1,000 users";
   if (CHART) {
     CHART.data.datasets = sets;
     CHART.options.scales.x.title.text = xTitle;
@@ -286,6 +286,7 @@ function render() {
     )
     .join("");
   document.getElementById("chart-note").textContent =
+    `Bands: 95% intervals under ${DATA.meta.estimators[res.estimator]}. ` +
     `Dashed line: the chosen budget. Non-visitor weight r = ${inp.r}. ` +
     `${DATA.meta.replicates} bootstrap replicates; ${DATA.meta.evaluation_users.toLocaleString("en-US")} evaluation users.`;
   drawChart(inp);

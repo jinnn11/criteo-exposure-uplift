@@ -34,6 +34,7 @@ h1 { font-size: 1.6rem; margin: 0 0 4px; }
   border-radius: 4px;
 }
 .chart-wrap { position: relative; height: 380px; margin: 12px 0 8px; }
+.table-wrap { overflow-x: auto; max-width: 100%; }
 table { border-collapse: collapse; width: 100%; font-size: 0.86rem; margin-top: 8px; }
 th, td { border-bottom: 1px solid var(--line); padding: 6px 6px; text-align: right; vertical-align: top; }
 th:first-child, td:first-child { text-align: left; }
