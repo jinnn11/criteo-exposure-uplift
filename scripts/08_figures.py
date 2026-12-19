@@ -931,7 +931,7 @@ def per_exposure_figure() -> None:
 
 
 def thumbnail() -> None:
-    """1200 x 630 px thumbnail card (figures/thumbnail.png)."""
+    """1200 x 630 px link-preview card (figures/thumbnail.png, the demo page's og:image)."""
     style()
     audit, boot, head = _load("audit.json"), _load("bootstrap_ci.json"), _load("headline.json")
     contract = _load("contract.json")
