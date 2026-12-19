@@ -6,7 +6,19 @@
 On Criteo's released data, a model that only predicts who will be shown an ad reproduces 83.9% [81.2, 86.9] of the best uplift model's gain over random targeting at a 10% user budget (100.4% [95.8, 105.6] under the plain difference in means); ranking users by incremental visits per paid exposure shows no gain that holds across estimators; and whether the public covariate-adjusted lift is a correction or an artifact of the publisher's sampling depends on a sampling rate Criteo did not publish.
 <!-- END GENERATED: summary -->
 
-Every measured value in this README sits in a generated section that `scripts/make_report.py` writes from `results/*.json`, and `tests/test_readme_numbers.py` checks each one against the results key it came from; the hand-written text holds only names, dates, citations and fixed settings such as the 10% budget. All results are relative comparisons on Criteo's released, subsampled data, not Criteo's real-world incrementality. Full tables with every estimator: [`RESULTS.md`](RESULTS.md). The analysis plan, fixed before any estimate: [`PREREGISTRATION.md`](PREREGISTRATION.md).
+**[Try the budget planner](https://jinnn11.github.io/criteo-exposure-uplift/)** · [Full results](RESULTS.md) · [Data card](DATA.md) · [Analysis plan, fixed before any estimate](PREREGISTRATION.md) · [Design decisions](docs/decisions.md)
+
+**Why it matters.** Only a small share of the users assigned to ads are ever shown one, so who sees the ad may drive what an uplift model finds. Uplift benchmarks on this file rank users by the effect of being assigned to ads, not of being shown one, and several public analyses "correct" the ad's lift with covariate adjustment on a file whose labels Criteo negatively sampled.
+
+<!-- BEGIN GENERATED: data -->
+Criteo's public incrementality dataset (Criteo Uplift Prediction Dataset v2.1) has 13,979,592 users from randomized advertising tests: 85% were assigned to receive ads and 15% were held out, and only 3.6% of the users assigned to ads were shown one (a released-file value: absolute rates depend on a sampling rate Criteo did not publish; see [`DATA.md`](DATA.md)). Source: `results/contract.json`.
+<!-- END GENERATED: data -->
+
+![Figure 1: how the released file was made, the visit lift under each estimator beside its simulated bias, and targeting curves per user and per paid exposure](figures/overview.png)
+
+**Figure 1.** (a) How the released file was made: advertiser tests randomize users to ads or no ads, ad auctions show an ad to few of the treated users, and before release the labels are negatively sampled (read here as subsampling of non-visitors, the dashed box) and each test is re-balanced to the same treated share. Incremental visits per targeted user (ITT) factor into reach times incremental visits per exposed user. (b) Result 0: the relative visit lift on the released file under each estimator, with its 95% interval (left; the dashed line marks the difference in means, DiM, and HT-design is the pre-registered primary estimator), beside the same estimator's bias against the known lift in the release simulation (right; circles for the main grid, triangles for the second calibration, filled marks for releases that dropped non-visitors and open marks for releases that dropped none). (c) Incremental visits per 1,000 users of the evaluation set when each ranking targets its top share of users, with 95% bands: the uplift ranking (ITT*), the two reach rankings, the baseline ranking and random targeting; the vertical line marks the 10% user budget. (d) Incremental visits per 1,000 users against paid exposures for the uplift ranking and the per-exposure ranking (τc*), with the 10% exposure budget circled. The red notes give each result's headline numbers.
+
+Every measured value in this README is written from `results/*.json` by `scripts/make_report.py`, and `tests/test_readme_numbers.py` checks each one against the results key it came from. All results are relative comparisons on Criteo's released, subsampled data, not Criteo's real-world incrementality.
 
 ## Headline results
 
@@ -72,10 +84,6 @@ G(10%) also moves with the split (R6: the same learners refit on two more split 
 Source: `results/headline.json` → `h2`.
 <!-- END GENERATED: h2 -->
 
-![Figure 1](figures/overview.png)
-
-**Figure 1.** (a) How the released file was made: advertiser tests randomize users to ads or no ads, ad auctions show an ad to few of the treated users, and before release the labels are negatively sampled (read here as subsampling of non-visitors, the dashed box) and each test is re-balanced to the same treated share. Incremental visits per targeted user (ITT) factor into reach times incremental visits per exposed user. (b) Result 0: the relative visit lift on the released file under each estimator, with its 95% interval (left; the dashed line marks the difference in means, DiM, and HT-design is the pre-registered primary estimator), beside the same estimator's bias against the known lift in the release simulation (right; circles for the main grid, triangles for the second calibration, filled marks for releases that dropped non-visitors and open marks for releases that dropped none). (c) Incremental visits per 1,000 users of the evaluation set when each ranking targets its top share of users, with 95% bands: the uplift ranking (ITT*), the two reach rankings, the baseline ranking and random targeting; the vertical line marks the 10% user budget. (d) Incremental visits per 1,000 users against paid exposures for the uplift ranking and the per-exposure ranking (τc*), with the 10% exposure budget circled. The red notes give each result's headline numbers.
-
 ## What is new compared with prior work
 
 | Work | What it does | Difference here |
@@ -92,10 +100,6 @@ Source: `results/headline.json` → `h2`.
 The literature check behind this table is in [`docs/prior_work.md`](docs/prior_work.md). It covers the sources listed there and is not exhaustive.
 
 ## Data and integrity audit
-
-<!-- BEGIN GENERATED: data -->
-Criteo's public incrementality dataset (Criteo Uplift Prediction Dataset v2.1) has 13,979,592 users from randomized advertising tests: 85% were assigned to receive ads and 15% were held out, and only 3.6% of the users assigned to ads were shown one (a released-file value: absolute rates depend on a sampling rate Criteo did not publish; see [`DATA.md`](DATA.md)). Source: `results/contract.json`.
-<!-- END GENERATED: data -->
 
 The data card, [`DATA.md`](DATA.md), lists the source and license, the schema, the data contract that `make data` checks (`tests/test_contract.py`), Criteo's documented caveats, and the integrity audit. The caveats that shape every result:
 
@@ -192,7 +196,7 @@ Source: `results/reproduction.json`.
 
 ## Demo
 
-A static budget planner in [`docs/`](docs/) shows each policy's value at any budget under per-user, per-exposure or mixed pricing, with the assumed non-visitor sampling rate and the estimator as inputs. It reads only aggregates (`docs/data/curves.json`).
+A static budget planner, live at <https://jinnn11.github.io/criteo-exposure-uplift/> (source in [`docs/`](docs/)), shows each policy's value at any budget under per-user, per-exposure or mixed pricing, with the assumed non-visitor sampling rate and the estimator as inputs. It reads only aggregates (`docs/data/curves.json`).
 
 <!-- BEGIN GENERATED: demo -->
 The planner shows HT-design by default and can switch to DiM, AIPW-p̂ or HT-design R2(c); it marks a recommendation as estimator-sensitive when, under another estimator, the recommended ranking's 95% interval for incremental visits per 1,000 users lies wholly below another ranking's point estimate at the chosen budget. That matters most for rankings that pick few, highly reached users: at r = 1 and a 10% exposure budget, HT-design puts the baseline and response rankings at 641.72 and 636.20 incremental visits per 1,000 paid exposures, while DiM, AIPW-p̂ and R2(c) put them at 157.07 to 250.62. Source: `results/bootstrap_ci.json`.
