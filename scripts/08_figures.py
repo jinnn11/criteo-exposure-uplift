@@ -436,7 +436,7 @@ def ov_schematic(fig, x: float, y: float, w: float, h: float, contract: dict) ->
         bw,
         "Ad auctions",
         [
-            f"{100 * c['exposed'] / c['treated']:.1f}% of treated",
+            "few treated",
             "users shown an ad;",
             "controls never",
         ],
@@ -637,7 +637,7 @@ def _ov_footprint_note(audit: dict, sim: dict) -> str:
         f"{_ci(plain, 100, 1, unit='%')} with plain HT-design;\n"
         f"quoted {_ci(q, 100, 1, unit='%')} "
         f"({_version_label(q['version']).replace(' propensity', '')}).\n"
-        f"Simulated releases keeping \u2264 {100 * q_low:.0f}% of non-visitors:\n"
+        f"Simulated main grid, \u2264 {100 * q_low:.0f}% of non-visitors kept:\n"
         f"r = 1 share {span(f1)}; true {span(ft)}"
     )
 
@@ -996,7 +996,7 @@ def thumbnail() -> None:
         0.04,
         0.075,
         f"At 10% of users, reach reproduces {_ci(r, 100, unit='%')} of the uplift "
-        "model's gain over random.",
+        "model's gain over random (HT-design).",
         fontsize=11,
         color=NOTE,
     )
