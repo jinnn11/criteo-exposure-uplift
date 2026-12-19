@@ -4,6 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Budget planner: exposure-aware uplift on Criteo's uplift data</title>
+  <meta name="description" content="Interactive budget planner for exposure-aware uplift targeting on Criteo's uplift data: compare targeting policies by incremental visits and net value under per-user, per-exposure or mixed pricing, with 95% bootstrap intervals.">
+  <meta property="og:title" content="Budget planner: exposure-aware uplift on Criteo's uplift data">
+  <meta property="og:description" content="Compare targeting policies by incremental visits and net value under per-user, per-exposure or mixed pricing, with 95% bootstrap intervals.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://jinnn11.github.io/criteo-exposure-uplift/">
+  <meta property="og:image" content="https://raw.githubusercontent.com/jinnn11/criteo-exposure-uplift/main/figures/thumbnail.png">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -15,11 +22,12 @@
     uplift data, with 95% bootstrap intervals, under the estimator you choose (HT-design, the
     pre-registered primary, by default).</p>
   <p class="note">Code, method and full results: <a href="https://github.com/jinnn11/criteo-exposure-uplift">github.com/jinnn11/criteo-exposure-uplift</a></p>
-  <p class="note">Rankings that pick few, highly reached users (the baseline and response
-    rankings, and the best uplift model) read much higher under HT-design than under DiM, AIPW-p&#770;
-    or the R2(c) correction when no non-visitor is assumed dropped (r = 1). Which reading is right
-    depends on the sampling rate Criteo withheld, so the page flags a recommendation that another
-    estimator contradicts.</p>
+  <p class="note">Which ranking looks best depends on the estimator. Rankings that pick a few users
+    who are very likely to be shown the ad (the baseline and response rankings, the reach ranking
+    &ecirc; and the best uplift model) score much higher under HT-design than under DiM, AIPW-p&#770;
+    or the R2(c) correction when no non-visitor is assumed dropped (r = 1). The right reading
+    depends on how many non-visitors Criteo removed before release, which it did not publish, so
+    the page flags any recommendation that another estimator contradicts.</p>
 
   <form class="controls" id="controls" onsubmit="return false">
     <div>

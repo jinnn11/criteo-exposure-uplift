@@ -42,5 +42,6 @@ th { font-weight: 600; background: var(--panel); }
 td .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
 tr.best td { font-weight: 600; }
 .note { color: var(--muted); font-size: 0.82rem; }
+td .note { white-space: nowrap; }
 footer { border-top: 1px solid var(--line); margin-top: 28px; padding-top: 12px; color: var(--muted); font-size: 0.82rem; }
 .hidden { display: none; }

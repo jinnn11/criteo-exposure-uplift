@@ -214,9 +214,10 @@ def test_page_numbers_equal_python_recomputation():
 @pytest.mark.skipif(not CURVES.exists(), reason="run scripts/09_export_demo.py first")
 def test_page_defaults_and_the_page_note_hold_on_the_curves():
     """The page opens on per-exposure pricing, a 10% budget, r = 1 and HT-design; its note
-    says the baseline and response rankings read several times higher under HT-design than
-    under the other three estimators at r = 1. Both are checked on the exported curves, and
-    the default recommendation, when one of those rankings, must carry the flag."""
+    says the baseline, response and reach (ê) rankings and ITT* score much higher under
+    HT-design than under the other three estimators at r = 1 (the first two several times
+    higher). Both are checked on the exported curves, and the default recommendation, when
+    the baseline or response ranking, must carry the flag."""
     html = (DOCS / "index.html").read_text()
     assert re.search(r'<option value="exposure" selected>', html)
     assert re.search(r'id="budget"[^>]*value="10"', html)
@@ -225,9 +226,9 @@ def test_page_defaults_and_the_page_note_hold_on_the_curves():
     i = py_rows(d, SETTINGS[0])["index"]
     assert d["meta"]["grid"][i] == pytest.approx(0.1)
     curves = d["curves"]["b"]["1"]
-    for pid in ("P1", "P3"):
+    for pid, factor in (("P1", 2.5), ("P3", 2.5), ("P4", 1.5), (d["meta"]["itt_star"], 1.5)):
         for est in ("dim", "aipw", "htc"):
-            assert curves[pid]["ht"]["visits"][i] >= 2.5 * curves[pid][est]["visits"][i]
+            assert curves[pid]["ht"]["visits"][i] >= factor * curves[pid][est]["visits"][i]
     best = py_rows(d, SETTINGS[0])["rows"][0]["pid"]
     if best in ("P1", "P3"):
         assert py_check(d, SETTINGS[0])["sensitive"]

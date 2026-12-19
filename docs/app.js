@@ -226,7 +226,11 @@ function drawChart(inp) {
       },
       plugins: {
         legend: {
-          labels: { filter: (item, d) => d.datasets[item.datasetIndex].role === "point" },
+          labels: {
+            usePointStyle: true,
+            pointStyle: "line",
+            filter: (item, d) => d.datasets[item.datasetIndex].role === "point",
+          },
         },
         tooltip: {
           filter: (item) => item.dataset.role === "point",
@@ -269,8 +273,9 @@ function render() {
             `${DATA.policies[f.other]} (${fmt(f.otherPoint, 2)}).`
         )
         .join(" ")
-    : "Not estimator-sensitive at this budget: under every other estimator, its 95% interval " +
-      "reaches every other ranking's estimate.";
+    : "Not estimator-sensitive at this budget: under every other estimator, its 95% upper " +
+      "bound for incremental visits per 1,000 users is at or above every other ranking's " +
+      "estimate.";
   const tbody = document.querySelector("#table tbody");
   tbody.innerHTML = res.rows
     .map(
@@ -281,7 +286,7 @@ function render() {
         `<td>${fmtCi(row.exp, 2)}</td>` +
         `<td>${fmtCi(row.visits, 2)}</td>` +
         `<td>${fmtCi(row.vpe, 0)}</td>` +
-        `<td>${fmtCi(row.breakEvenCpm, 2)}</td>` +
+        `<td>${fmtCi(row.breakEvenCpm, 0)}</td>` +
         `<td>${fmt(row.net, 3)}</td></tr>`
     )
     .join("");
