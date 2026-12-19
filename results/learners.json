@@ -406,7 +406,7 @@
     "seconds": 53.1061909198761
   },
   "x_learner": {
-    "label": "imputed effects: Y - mu0(x) on treated rows (tau1), mu1(x) - Y on control rows (tau0); mu0 and mu1 are the Day 2 outcome models (P1, P3)",
+    "label": "imputed effects: Y - mu0(x) on treated rows (tau1), mu1(x) - Y on control rows (tau0); mu0 and mu1 are the Step 2 outcome models (P1, P3)",
     "population": "fit rows, one model per arm",
     "settings": {
       "spec": {

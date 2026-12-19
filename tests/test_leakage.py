@@ -117,7 +117,7 @@ def test_learner_column_lists_and_the_scoring_columns():
         assert [c for c in cols if c in FEATURES] == FEATURES, name
     # Scoring reads the features and row IDs only: no assignment, exposure or outcome.
     assert set(mod.SCORE_COLUMNS) == {"row_id", *FEATURES}
-    # Cross-fitted nuisances use the label and population of their Day 2 counterparts.
+    # Cross-fitted nuisances use the label and population of their Step 2 counterparts.
     for name, (label, pop, _, base) in mod.CF_SPECS.items():
         assert (label, pop) == mod.MODEL_SPECS[base][:2], name
         assert label in mod.LEARNER_COLUMNS[name], name

@@ -1,6 +1,6 @@
 # Design decisions
 
-Choices made while building the pipeline that the pre-registration does not fix, with the reason for each. Newest entries are appended per build step.
+Choices made while building the pipeline that the pre-registration does not fix, with the reason for each, in the order they were made. The build ran in six steps, Step 1 to Step 6; several fell on the same date.
 
 ## Step 1 (9 Dec 2026): scaffold, data, pre-registration, descriptive audit
 
@@ -505,6 +505,7 @@ Checking the Step 4 draft found eleven problems, the largest in the H1 robustnes
 - Reports: README.md, DATA.md and `results/robustness/summary.md` match their versions at 3204015 line for line. RESULTS.md differs in one line (line 11), the order of events: the clone's selection and scoring times, its selection hash and its commits (every stage at 3204015, where this repository's aggregate stage ran at 8fb382a after the review fixes after Step 4). Every other number on that line is the same, including the scores file's hash.
 - Results committed after the clone was made are not covered by it. Of the 9 such files, 6 changed only in runtime fields and 3 in value: `docs/data/curves.json` (2d5028d, the planner's four estimators), `results/robustness/r1_estimators.json` (f0981a6, the R1 set composition) and `results/robustness/summary.json` (f0981a6, then c435ebb for the split R5 columns). They were re-run here, not on the clone, from committed code: their recorded heads are 7ef891a (R1 and the curves, which contains a0347a3) and 35f795e (the summary), and the files recorded as uncommitted at those runs are reports, figures, the demo page and tests, none of which `scripts/06_robustness.py`, `scripts/05_evaluate.py` (which it loads) or `scripts/09_export_demo.py` imports. `results/reproduction.json` → `changed_after_clone` lists all 9, and the README and RESULTS.md name the 3.
 - The README's reproduction section gives the cloned commit, the total and every target's seconds, the hardware, the thread cap and the shared laptop, all read from `results/reproduction.json` (168b050, b13d882). The clone and its data/ directory were deleted after the record was written.
+- Three description strings in results files were later reworded together with the code that writes them, and no value changed: `results/headline.json` (`h1/robustness_rule`, which names a section of this file), `results/learners.json` (the X-learner's label) and `results/robustness/r5_tau_learners.json` (`description`). `results/reproduction.json` lists changes up to its recorded head only, so it does not show these edits.
 
 ### Figure 1 at README width
 

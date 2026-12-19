@@ -512,7 +512,7 @@ def h1_robustness(readouts: dict, primary: str = "ht") -> dict:
     estimator's ratio is stable, since an unstable ratio is not reported) and whether reach
     falls short of ITT* (the CI of the paired difference reach − ITT* against 0, always
     compared). The label is "robust" only if both keep their CI sign under every
-    estimator. (Corrected after the Day 4 results: the first version compared the share
+    estimator. (Corrected after the Step 4 results: the first version compared the share
     alone, which a share between 85% and 100% passes whatever the shortfall does.)
     """
     quantities = ["paired_difference_reach_minus_itt"]

@@ -98,7 +98,7 @@ MODEL_SPECS = {
 }
 
 
-# Day 3: the learners. Column lists per loader, as for the nuisance models above.
+# Step 3: the learners. Column lists per loader, as for the nuisance models above.
 LEARNER_COLUMNS = {
     # 2-fold cross-fitted training nuisances of the P8/P10 pseudo-outcomes
     "m0_cf": FEATURES + ["treatment", "visit"],
@@ -112,14 +112,14 @@ LEARNER_COLUMNS = {
 }
 # Scoring reads features and row IDs only: no assignment, exposure or outcome column.
 SCORE_COLUMNS = ["row_id", *FEATURES]
-# name -> (label, population, LightGBM spec, Day 2 model with the same label and population)
+# name -> (label, population, LightGBM spec, Step 2 model with the same label and population)
 CF_SPECS = {
     "m0_cf": ("visit", "controls", "default", "mu0"),
     "m1_cf": ("visit", "treated", "default", "mu1"),
     "e_cf": ("exposure", "treated", "default", "e"),
     "p_nv_cf": ("treatment", "non-visitors, both arms", "propensity_nv", "p_nv"),
 }
-# Day 2 nuisance models stored with the scores (L.NUISANCE_COLUMNS; p_nv_logit separately)
+# Step 2 nuisance models stored with the scores (L.NUISANCE_COLUMNS; p_nv_logit separately)
 LGB_NUISANCES = ["p_nv", "p_all", "mu0", "mu1", "e", "e_minus", "a_hat"]
 
 
@@ -345,7 +345,7 @@ def part_nuisances(cfg, names: list[str]) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Day 3: learners, the tau_c learner, validation scores and the evaluation scores
+# Step 3: learners, the tau_c learner, validation scores and the evaluation scores
 # ---------------------------------------------------------------------------
 class Models:
     """Saved boosters, loaded once; ITT and tau_c scores of every policy on given rows."""
@@ -551,7 +551,7 @@ def fit_x(cfg, split: np.ndarray) -> None:
     g = float(t[f].mean())
     rec = {
         "label": "imputed effects: Y - mu0(x) on treated rows (tau1), mu1(x) - Y on control rows "
-        "(tau0); mu0 and mu1 are the Day 2 outcome models (P1, P3)",
+        "(tau0); mu0 and mu1 are the Step 2 outcome models (P1, P3)",
         "population": "fit rows, one model per arm",
         "settings": settings,
         "g": g,

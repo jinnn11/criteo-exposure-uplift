@@ -562,7 +562,7 @@
         }
       }
     },
-    "robustness_rule": "PREREGISTRATION.md, section 2: a conclusion whose direction or significance flips between HT-design and DiM or AIPW-p\u0302 is 'not robust'. Compared per readout (ceu.evaluation.h1_robustness): reach reproduces part of ITT*'s value above random (the share against 0); reach falls short of, matches or exceeds ITT* (the paired difference reach \u2212 ITT* against 0). The share is compared only when every estimator's ratio is stable. Corrected after the Day 4 results, when the first version compared the share alone (docs/decisions.md, review fixes after Day 4).",
+    "robustness_rule": "PREREGISTRATION.md, section 2: a conclusion whose direction or significance flips between HT-design and DiM or AIPW-p\u0302 is 'not robust'. Compared per readout (ceu.evaluation.h1_robustness): reach reproduces part of ITT*'s value above random (the share against 0); reach falls short of, matches or exceeds ITT* (the paired difference reach \u2212 ITT* against 0). The share is compared only when every estimator's ratio is stable. Corrected after the Step 4 results, when the first version compared the share alone (docs/decisions.md, review fixes after Step 4).",
     "values_ht": {
       "P0": {
         "value_0.1": {

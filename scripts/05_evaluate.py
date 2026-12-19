@@ -851,8 +851,8 @@ def build_h1(P, B, meta, cfg, sc) -> dict:
         "readout (ceu.evaluation.h1_robustness): "
         + "; ".join(E.H1_CONCLUSIONS.values())
         + ". The share is compared only when every estimator's ratio is stable. Corrected after "
-        "the Day 4 results, when the first version compared the share alone "
-        "(docs/decisions.md, review fixes after Day 4).",
+        "the Step 4 results, when the first version compared the share alone "
+        "(docs/decisions.md, review fixes after Step 4).",
         "values_ht": values,
         "random_value_ht": both(P, B, pop_value, 1, "ht", u0),
         "curve": r_curve(P, B, itt, reach, b["user_fractions"]),

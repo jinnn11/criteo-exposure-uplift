@@ -1,8 +1,8 @@
 #!/usr/bin/env python
 """Result 0 audit on the released file (writes results/audit.json, one key per part).
 
-Day 1 parts (descriptive): precheck, balance, row_order, duplicates, s1, c2st.
-Day 2 parts (Result 0): nuisances (5-fold cross-fitted audit models), design_check
+Step 1 parts (descriptive): precheck, balance, row_order, duplicates, s1, c2st.
+Step 2 parts (Result 0): nuisances (5-fold cross-fitted audit models), design_check
 (PREREGISTRATION.md, Amendment 1, A1.1-A1.5), prognostic_balance, effects (the visit
 lift under every estimator, the footprint share F and its reading, S2), footprint (the
 footprint slope), blocks (exploratory, A4).
@@ -320,7 +320,7 @@ def part_c2st(cfg) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Day 2: Result 0
+# Step 2: Result 0
 # ---------------------------------------------------------------------------
 def _crossfit_kw(cfg) -> dict:
     a = cfg["audit"]

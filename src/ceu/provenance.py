@@ -2,7 +2,7 @@
 
 Each event that touches the evaluation set stores the commit it ran from and whether
 the working tree differed from it, so the order "code committed, then run" can be
-checked from the repository alone (``docs/decisions.md``, Day 3 provenance).
+checked from the repository alone (``docs/decisions.md``, Step 3 provenance).
 """
 
 from __future__ import annotations
