@@ -5,7 +5,7 @@ Every count and rate on this page sits in a generated section, written by `scrip
 ## Source and license
 
 - **Dataset:** Criteo Uplift Prediction Dataset v2.1, from Criteo AI Lab. Papers: Diemert, Betlei, Renaudin & Amini (AdKDD 2018) and Diemert, Betlei, Renaudin, Amini, Gregoir & Rahier (2021, [arXiv:2111.10106](https://arxiv.org/abs/2111.10106)).
-- **Download:** Criteo's own Hugging Face copy, <https://huggingface.co/datasets/criteo/criteo-uplift>, file `criteo-research-uplift-v2.1.csv.gz`. `scripts/download_data.sh` checks its size and SHA-256 (both in `configs/default.yaml`) and stops on a mismatch; `results/manifest.json` records the hashes of the download and of the local Parquet files. The download link on Criteo's landing page (<https://ailab.criteo.com/criteo-uplift-prediction-dataset/>) no longer works (checked 9 December 2026).
+- **Download:** Criteo's own Hugging Face copy, <https://huggingface.co/datasets/criteo/criteo-uplift>, file `criteo-research-uplift-v2.1.csv.gz`. `scripts/download_data.sh` checks its size and SHA-256 (both in `configs/default.yaml`) and stops on a mismatch; `results/manifest.json` records the hashes of the download and of the local Parquet files. Criteo's former landing page for the dataset (`ailab.criteo.com/criteo-uplift-prediction-dataset/`) and its download link no longer work (checked 19 December 2026).
 - **License:** CC BY-NC-SA 4.0 (see [`LICENSE-DATA.md`](LICENSE-DATA.md)). The raw file is never committed; `data/` is git-ignored.
 
 ## Schema
