@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def main() -> int:
-    uv = os.environ.get("UV") or shutil.which("uv") or "/opt/homebrew/bin/uv"
+    uv = os.environ.get("UV") or shutil.which("uv") or "uv"
     env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
     env["OMP_NUM_THREADS"] = "2"  # as in CI
     with tempfile.TemporaryDirectory(prefix="ceu-fresh-check-") as tmp:

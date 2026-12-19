@@ -1,4 +1,4 @@
-# Data: raw files are never committed (CC BY-NC-SA 4.0, no re-hosting)
+# Data: the raw file and everything derived from it per row stay local (see LICENSE-DATA.md)
 /data/
 
 # Logs of local runs

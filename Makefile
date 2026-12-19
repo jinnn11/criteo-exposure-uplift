@@ -1,5 +1,5 @@
 SHELL := /bin/bash
-UV ?= $(shell command -v uv 2>/dev/null || echo /opt/homebrew/bin/uv)
+UV ?= uv
 PY := $(UV) run python
 
 # Thread caps: BLAS/OpenMP/LightGBM use at most 5 threads (configs/default.yaml: threads), leaving the other cores free.
