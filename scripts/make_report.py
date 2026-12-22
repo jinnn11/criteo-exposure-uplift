@@ -4,10 +4,10 @@
 DATA.md: file facts, the data contract, the sampling-rate box and the Result 0 summary.
 RESULTS.md: setup and provenance, Result 0 with its caveats, H1, H2, every policy's
 values, R2, the S3 replication, robustness, S1, S2, S4, figures and reproduction (once
-results/headline.json exists). README.md: the title, the one-sentence result, the three
-headline results, the dataset facts, robustness, runtime and tests, every number traced to
-a results key (ceu.readme_report). With --check, nothing is written and the exit code is 1
-if a report is out of date.
+results/headline.json exists). README.md: the title, the plain-language summary and
+findings, the three results in detail, the dataset facts, robustness, runtime and tests,
+every number traced to a results key (ceu.readme_report). With --check, nothing is written
+and the exit code is 1 if a report is out of date.
 """
 
 from __future__ import annotations

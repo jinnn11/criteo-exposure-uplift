@@ -193,11 +193,7 @@ class Tracer:
 
 
 def render_title(t: Tracer) -> str:
-    m = t.num("contract.json:counts/rows", "millions0")
-    return (
-        "# Who actually sees the ad? Exposure-aware uplift targeting and a randomization "
-        f"audit on Criteo's {m}M-user ad experiment"
-    )
+    return "# Who actually sees the ad?"
 
 
 def _budget(t: Tracer) -> str:
@@ -208,24 +204,96 @@ H1Q = "headline.json:h1/by_estimator/ht/quoted"
 
 
 def render_summary(t: Tracer) -> str:
-    rob = t.get("headline.json:h2/decision/reading")
-    h2_words = {
-        "robust": "delivers a gain that holds across estimators and sampling rates",
-        "null": "shows no detectable gain",
-        "depends_on_r": "gives a gain whose sign depends on the withheld sampling rate",
-        "not_robust": "shows no gain that holds across estimators",
-    }[rob]
-    dim = f"headline.json:h1/by_estimator/dim/R_10/{t.get(H1Q + '/R_10/quoted')}/share"
+    """The README's opening, in plain words for a reader who does not work in the field."""
+    if t.get(H1Q + "/R_10/point") >= 0.5:
+        finding = (
+            "On that data, I found that the best uplift model mostly finds the people who will "
+            "see the ad, rather than the people it persuades."
+        )
+    else:
+        finding = (
+            "On that data, I found that predicting who will see the ad explains only part of "
+            "the best uplift model's gain."
+        )
     return (
-        "On Criteo's released data, a model that only predicts who will be shown an ad "
-        f"reproduces {t.num(H1Q + '/R_10/point', 'pct1')} {t.ci(H1Q + '/R_10', 'pct1n')} of the "
-        f"best uplift model's gain over random targeting at a {_budget(t)} user budget under "
-        "the pre-registered primary estimator, HT-design "
-        f"({t.est(dim, 'pct1', 'pct1n')} under the plain difference in means); ranking "
-        f"users by incremental visits per paid exposure {h2_words}; and whether the public "
-        "covariate-adjusted lift is a correction or an artifact of the publisher's sampling "
-        "depends on a sampling rate Criteo did not publish."
+        "Uplift models are meant to target ads at the people an ad will persuade, by "
+        "predicting how many extra site visits the ad will cause for each person. Criteo's "
+        "public data from randomized ad tests covers "
+        f"{t.num('contract.json:counts/rows', 'millions0')} million users, and in the released "
+        "file only "
+        f"{t.num('contract.json:derived_released_file/exposure_rate_treated_pct', 'pctval1')} of "
+        f"the people assigned to see ads were actually shown one. {finding} Before modeling, I "
+        "audited the data and found that a correction several public analyses apply to the "
+        "ad's measured effect may be removing real effect."
     )
+
+
+def render_findings(t: Tracer) -> str:
+    """The README's "What I found": one plain takeaway per bullet, each number traced."""
+    reach = (
+        "A model that only predicts who will be shown an ad gets about "
+        f"{t.num(H1Q + '/R_10/point', 'pct0')} of the best uplift model's gain over random "
+        f"targeting, when the top {_budget(t)} of users are targeted."
+    )
+    h2_words = {
+        "robust": "gave a gain over the usual ranking that held up across estimation methods "
+        "and sampling rates",
+        "null": "showed no detectable gain over the usual ranking",
+        "depends_on_r": "gave a gain over the usual ranking whose sign depends on the sampling "
+        "rate Criteo did not publish",
+        "not_robust": "gave no gain over the usual ranking that held up across estimation methods",
+    }[t.get("headline.json:h2/decision/reading")]
+    per_exposure = (
+        "When an advertiser pays for each ad shown, I tested ranking people by extra visits "
+        f"per ad shown instead of extra visits per person. It {h2_words}."
+    )
+    est = f"{EFF}/estimates"
+    dim, adjusted = f"{est}/dim/rel", f"{est}/aipw_phat/rel"
+    lowered = t.get(adjusted) < t.get(dim)
+    correction = (
+        'Several public analyses "correct" the ad\'s lift for an imbalance between the ad and '
+        "no-ad groups; on the full file, that kind of adjustment "
+        f"{'lowers' if lowered else 'moves'} it from about {t.num(dim, 'pct0')} to "
+        f"{t.num(adjusted, 'pct1')}. But Criteo subsampled the file for privacy without saying "
+        "how. If it mostly dropped people who didn't visit (my working assumption, which the "
+        "file can't confirm), the ad's own effect shows up as imbalance"
+        + (", and correcting for it removes real effect." if lowered else ".")
+    )
+    quoted = f"{EFF}/F/quoted/reading"
+    _, r1_keys, true_keys = _sim_r1_shares(t)
+    undercut = all(t.get(k) < 0 for k in r1_keys) and min(t.get(k) for k in true_keys) >= 1
+    if t.get(quoted).startswith("near 0%: the imbalance is real") and undercut:
+        rule = (
+            "The reading rule I fixed in advance calls the imbalance real, but in simulated "
+            "releases with a known answer, it would have said the same even when the imbalance "
+            "came from the sampling."
+        )
+    else:
+        rule = (
+            f'The reading rule I fixed in advance reads it as "{t.text(quoted)}"; RESULTS.md '
+            "sets that reading beside the release simulation."
+        )
+    within, diffs = _replication(t)
+    n, gap = t.num(diffs, "int", op="count"), t.num(diffs, "dec2", op="maxabs")
+    replication = (
+        "As a check on the pipeline, I reproduced a published targeting benchmark on the same "
+        + (
+            f"data: all {n} values I compared came within {gap} extra visits per 1,000 users of "
+            "the published ones."
+            if within
+            else f"data: of the {n} values I compared, not all came within the tolerance I "
+            f"planned; the largest difference was {gap} extra visits per 1,000 users."
+        )
+    )
+    bullets = [
+        reach,
+        per_exposure,
+        correction,
+        "Whether the imbalance is real or comes from the sampling depends on a sampling rate "
+        f"Criteo didn't publish. {rule}",
+        replication,
+    ]
+    return "\n".join(f"- {b}" for b in bullets)
 
 
 EFF = "audit.json:effects"
@@ -289,6 +357,25 @@ def _closer_everywhere(t: Tracer) -> bool:
     return True
 
 
+def _sim_r1_shares(t: Tracer) -> tuple[list[str], list[str], list[str]]:
+    """Main-grid cells that kept at most 30% of non-visitors: the keys of their shares kept,
+    and of every release's footprint share at r = 1 and its true footprint share."""
+    main_base, main = _cells(t, "main")
+    sub = [(i, c) for i, c in enumerate(main) if c["q"] <= 0.3]
+    q_keys = [f"{main_base}/{i}/q" for i, _ in sub]
+    r1_keys = [
+        f"{main_base}/{i}/fitted/F/ht_lgb_r1/per_rep/{j}"
+        for i, c in sub
+        for j in range(len(c["fitted"]["F"]["ht_lgb_r1"]["per_rep"]))
+    ]
+    true_keys = [
+        f"{main_base}/{i}/fitted/F/true/per_rep/{j}"
+        for i, c in sub
+        for j in range(len(c["fitted"]["F"]["true"]["per_rep"]))
+    ]
+    return q_keys, r1_keys, true_keys
+
+
 def render_result0(t: Tracer) -> str:
     est = f"{EFF}/estimates"
     lift = {
@@ -310,19 +397,9 @@ def render_result0(t: Tracer) -> str:
     q = f"{EFF}/F/quoted"
     reading = t.text(q + "/reading")
     main_base, main = _cells(t, "main")
-    sub = [(i, c) for i, c in enumerate(main) if c["q"] <= 0.3]
-    r1_keys = [
-        f"{main_base}/{i}/fitted/F/ht_lgb_r1/per_rep/{j}"
-        for i, c in sub
-        for j in range(len(c["fitted"]["F"]["ht_lgb_r1"]["per_rep"]))
-    ]
-    true_keys = [
-        f"{main_base}/{i}/fitted/F/true/per_rep/{j}"
-        for i, c in sub
-        for j in range(len(c["fitted"]["F"]["true"]["per_rep"]))
-    ]
+    q30_keys, r1_keys, true_keys = _sim_r1_shares(t)
     all_negative = all(t.get(k) < 0 for k in r1_keys)
-    q30 = t.num([f"{main_base}/{i}/q" for i, _ in sub], "pct0", "max")
+    q30 = t.num(q30_keys, "pct0", "max")
     sim_words = (
         f"in the release simulation below (main grid) it was negative in every release that "
         f"kept at most {q30} of non-visitors ({t.span(r1_keys, 'pct1')}) while the true share "
@@ -680,7 +757,9 @@ def render_robustness(t: Tracer) -> str:
 R1_SETS = "robustness/r1_estimators.json:set_composition"
 
 
-def _r10_words(t: Tracer) -> str:
+def _replication(t: Tracer) -> tuple[bool, list[str]]:
+    """Whether every value compared with Fernández-Loría et al.'s table lies within the
+    planned tolerance, and the keys of the differences (ours minus published)."""
     rankings = t.get("replication_fl.json:rankings")
     compared = [
         (name, metric)
@@ -688,13 +767,18 @@ def _r10_words(t: Tracer) -> str:
         if "within_tolerance" in r
         for metric in r["within_tolerance"]
     ]
-    flags = [rankings[n]["within_tolerance"][m] for n, m in compared]
+    within = all(rankings[n]["within_tolerance"][m] for n, m in compared)
     diffs = [
         f"replication_fl.json:rankings/{n}/difference_ours_minus_published/{m}" for n, m in compared
     ]
+    return within, diffs
+
+
+def _r10_words(t: Tracer) -> str:
+    within, diffs = _replication(t)
     words = (
         f"all {t.num(diffs, 'int', op='count')} compared values"
-        if all(flags)
+        if within
         else "not every compared value"
     )
     return (
@@ -930,6 +1014,7 @@ def _coverage_words(t: Tracer, full: str, fast: str) -> str:
 SECTIONS: list[tuple[str, Callable[[Tracer], str]]] = [
     ("title", render_title),
     ("summary", render_summary),
+    ("findings", render_findings),
     ("result0", render_result0),
     ("h1", render_h1),
     ("h2", render_h2),

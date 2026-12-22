@@ -589,3 +589,12 @@ Tests: 217 passed under the full suite (178 in the CI suite on synthetic data, 3
 
 Source: `results/reproduction.json`.
 <!-- END GENERATED: reproduction -->
+
+## Limitations
+
+- Rates are released-file rates. Criteo withheld the sampling rate, so per-user and per-exposure values move with it; R2 brackets it but cannot recover it.
+- Arm-specific sampling inside a test would bias every estimator, HT-design included, and the file cannot detect it.
+- The weight of each advertiser test in the release is not published, so every lift is the lift in the released mix of tests.
+- Exposure counts users shown at least one ad, not impressions, and Criteo mostly sells per click; the per-exposure results cover per-exposure pricing only.
+- New targeting would change which auctions are won, so reach is not fixed under a new policy. An online test at equal spend is the way to settle the per-exposure question.
+- Reading the per-exposure ratio as the effect on users who are shown an ad needs the exclusion restriction (assignment acts only through exposure) and exchangeable arms within each feature vector; the per-exposure ranking itself needs neither.
